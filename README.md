@@ -100,10 +100,15 @@ profile 侧的保守优化可复用 `prism/scripts/optimize-profile.py <in.yaml>
       （详见 `docs/硬件加速利用评估.md`，设备侧可用 `prism/scripts/accel-report.sh` 体检）
 - [x] `sec/` crate：UAPI/ioctl/arena mmap/`SUBMIT_BATCH`/AEAD 门面/QUIC packet AEAD 与头部保护/`secprobe`，
       `sec-ci` 通过（host test + aarch64-musl check + secprobe artifact）
-- [ ] M3 接入 Concord：quinn/rustls AEAD 换 SEC（P0，MASQUE 最受益）→ kTLS（P1）→ dynamic DIRECT 学习（P3）
+- [x] M3 接入 Concord（fork `ztb666ai/concord`，已进 `main`）：P0 QUIC 载荷 → SEC（`70f4563`）、
+      P3 dynamic DIRECT 写 nft 集合（`70f4563`）、P1 kTLS（`feabc12`，`CONCORD_KTLS=1` 开启）、
+      环境开关对齐 prism（`e3a2bb7`）；Linux CI 检查通过（Android/Windows/Test 为基线遗留失败，详见 `docs/硬件加速利用评估.md` §7）
+- [ ] M3 真机验收：新核心上 `/proc/<pid>/fd` 出现 `zx279133-sec`、`/proc/net/tls_stat` 增长、
+      `nft list set inet prism dynamic_direct_v4` 元素增长、`PRISM_NO_HW_SEC=1` / `CONCORD_KTLS` A/B 有差异
 
 ## 非目标
 
 - 不 fork ZWRT 主仓库（走 overlay / 补丁方式接入其构建）。
 - 不改 prism 的数据面逻辑（nft / TPROXY / NPU 保持原样）。
-- 暂不在本轮接入 kTLS / SEC 到 Concord 发布包（需先真机 secprobe 验证；路线见 `docs/硬件加速利用评估.md`）。
+- 发布包内置的仍以官方核心为准：fork 的 SEC/kTLS/P3 改动需真机验收后再切到 `build-prism` 产物
+  （开关：`CONCORD_KTLS=1` 开 kTLS、`CONCORD_DYNAMIC_DIRECT=0` 关 P3、`PRISM_NO_HW_SEC=1` 全关；路线见 `docs/硬件加速利用评估.md` §7）。
