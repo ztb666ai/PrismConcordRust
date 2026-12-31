@@ -18,7 +18,7 @@
 - ZWRT 内核侧已具备：`/dev/zx279133-sec`（UAPI：`package/zte/zx-sec-ctl/src/zx279133_sec.h`）、
   `target/linux/zte/patches-7.3/257-crypto-zx279133-ipsec.patch`、`/sys/module/zx279133_ipsec/parameters`。
 - prism 已经把 nft/TPROXY/TUN/NPU 调参做完，内核只负责「读配置 + 说 Clash API」。
-- Concord CLI 是 `concord run -d <home> -c <file>`，**没有 `-v`/`version`**，**不托管 `external-ui`**——这两点是必须改的地方。
+- Concord CLI 是 `concord run -d <home> -c <file>`；`--version` 可用（输出 `0.1.1`），但 **`-v`/`-h` 会被当成宿主进程名进入 embedded 模式并阻塞在 stdin**（探测必须先试 `--version` 再试 `run -h`）；配置校验用 `concord -t -c <file>`；`external-ui`/provider 路径**不接受符号链接**且必须在 home 内——这几点是必须改的地方（见补丁 0002/0004/0012）。
 
 ## 目录结构
 
@@ -26,7 +26,7 @@
 PrismConcordRust/
 ├── .github/workflows/
 │   ├── sec-ci.yml          CI：host 单测 + aarch64-musl 硬件路径类型检查
-│   └── build-apk.yml       出 apk（SDK 编译）+ 覆盖式安装树 tar.gz
+│   └── build-apk.yml       出 apk（zig cc 编 prism-mem + apk mkpkg）+ 覆盖式安装树 tar.gz
 ├── docs/                  设计与调研
 │   ├── 可行性方案.md       三仓库契约对照、分档路线、8 处补丁、验证路径
 │   ├── ADR-0001-地基决策.md 上游版本 pin、二进制来源、体积预算、许可合规
@@ -73,8 +73,11 @@ PrismConcordRust/
 | 本项目的 6 个 prism 补丁 | 纯脚本改动 | ① 覆盖文件，秒级回滚（`m1-overlay-files.sh`）② 装 apk（正式） |
 | luci-app-prism | 是 | `apk add --allow-untrusted` |
 
-apk 必须由 SDK 编译（Makefile 里有 `Build/Compile`，要编 `src/prism-mem.c`），
-见 `.github/workflows/build-apk.yml`。
+apk 里的 `src/prism-mem.c` 是一个纯 POSIX 的 C 文件，CI 用 zig cc 交叉编译为
+`aarch64-linux-musl` 静态二进制，再用 Alpine 的 `apk-tools-static`（`apk mkpkg`）打包，
+不再依赖 480 MB 的 OpenWrt SDK；打包后会把 apk 装进空 rootfs 自检。
+详见 `.github/workflows/build-apk.yml`。
+profile 侧的保守优化可复用 `prism/scripts/optimize-profile.py <in.yaml> <out.yaml>`。
 
 ## 当前状态
 
@@ -84,6 +87,9 @@ apk 必须由 SDK 编译（Makefile 里有 `Build/Compile`，要编 `src/prism-m
 - [x] M0 冒烟：2026-12-27 在 ZX279133 实机通过（musl 兼容、`concord run -h` 正常、API 200）
 - [x] M1 上机验证：`core_type=concord`、`running=true`、`tun_up=true`、`api=200`，代理实测出口日本东京
 - [x] M2 面板：metacubexd 8.2 MB 装入 `/etc/prism/ui`，`/ui/` 返回 200
+- [x] CI 出包：`build-apk.yml` 约 90 秒完成（zig cc 交叉编译 + apk mkpkg + 空 rootfs 自检），
+      产物 `luci-app-prism-2.0.0-r40.apk`（24 MB）/ `luci-app-prism-full.tar.gz`（25 MB），
+      内置静态 concord（42.3 MiB）与面板，无运行库依赖
 - [x] 安装树完整：`prism-mem` 已交叉编译并部署（CI 必须在 .config 里选中包，否则 compile 静默跳过）
 - [x] 稳定性基线：12 分钟采样 RSS 42 MB ±1 MB、线程 3、系统可用内存稳定，无泄漏迹象
 - [ ] M3 硬件加密：`/dev/zx279133-sec` 可用（arena 1 MB / 256 会话 / batch 64 / alg_mask 0x1ffffe），
