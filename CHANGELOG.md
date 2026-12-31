@@ -1,0 +1,38 @@
+# Changelog
+
+本项目（Prism / Concord，仅面向 OpenWrt / ZWRT aarch64-musl）安装包与内置 concord 核心的变更记录。
+安装包版本形如 `v2.0.0-rNN-concord`（包内文件 `luci-app-prism-2.0.0-rNN.apk`），内置核心由 `ztb666ai/concord` 的 `prism-vX.Y.Z` Release 提供。
+
+## v2.0.0-r41-concord — 2026-12-31
+
+内置核心：`ztb666ai/concord prism-v0.1.3`（commit `df29cc11`；`concord-linux-arm64.gz` 22,149,909 B，sha256 `dc5ffb5da3c9372373fc709e5575bc9a00219743a4954344a7de3e3704a39872`，解压 44,470,168 B；静态 musl + jemalloc，4 KiB 页）。
+
+### 核心（concord）
+
+- **重新构建**：基于同步上游后的 main `df29cc11` 产出 `prism-v0.1.3`（`build-prism` run `52991409117`）。
+- **P4 套件偏好**：TLS 优先 AES-GCM（TLS1.3 `TLS_AES_128/256_GCM`、TLS1.2 ECDHE AES-GCM 排在 ChaCha20 / CBC 之前且不删套件），避免 P0/P1 因协商到 ChaCha20 而静默落空。
+- **P1 kTLS 正确性**：TX 强制整记录写，拒绝部分写与 writev 合批；收到 KeyUpdate 时快速失败而非静默忽略。
+- **P0 QUIC 头部保护硬件化**：HP 改走 SEC `AES_128_ECB`（`ZX_SEC_ALG_AES_128_ECB=17`），设备/ECB 不可用时回退软件 AES。
+- **上游同步**：合并 `concord-net/concord` 7 个提交，包括 socks5 close-all 应答修复、Windows 路径检查、netstack 关闭连接测试修复（消除 `link did not settle` 基线失败）、ShadowTLS v2 测试修复、xtask 私有名单逻辑等；保留 fork 的 OpenWrt-only `ci.yaml`。
+- **合并后门禁修复**：`concord-sec` 继承 workspace lints 并为 `unsafe_code` / `dead_code` / `disallowed_methods` 补 `reason`；`direct_offload` worker 改走 `Tasks::spawn_to_end`；补齐 SEC 与 direct offload 的 tunables / wire 依据。
+- **测试稳定性**：Interop `udp_round_trip` 忽略与期望回显不符的杂包并在超时报出来源/长度；mesh 测试修复 `ClaimRig` 桥登记竞态。
+
+### 安装包
+
+- 版本号 `2.0.0-r41`，核心缓存键更新为 `concord-stage2-dc5ffb5d`。
+- 安装树、补丁、`CONCORD_KTLS=1` / `CONCORD_DYNAMIC_DIRECT=0` / `PRISM_NO_HW_SEC=1` 等开关与此前一致；仍为无运行库依赖的静态 musl 二进制。
+- 产物：`luci-app-prism-2.0.0-r41.apk`、`luci-app-prism-full.tar.gz`（见 GitHub Release `v2.0.0-r41-concord`）。
+
+### CI
+
+- `ztb666ai/concord`：`ci` run `52979191392`（PR #2）与 `52985707998`（main push）的 Lint / Test / Release build / Vendored crates / Interop 5 个 job 全绿；`build-prism` run `52991409117` 成功发布 `prism-v0.1.3`。
+
+## v2.0.0-r40-concord — 2026-12-31
+
+- 内置核心 `prism-v0.1.2`（`concord @ 0bdd63e`）：P0 QUIC 载荷 → `/dev/zx279133-sec`、P1 kTLS（UCI `ktls_tx=1` 自动注入 `CONCORD_KTLS=1`）、P3 DIRECT 出站 IP 写 `inet prism dynamic_direct_v4/v6`。
+- 安装包内置 MetaCubeXD 控制面板到 `/etc/prism/ui`，post-install 自动 `rpcd reload` 并配置默认面板后端；`prism-mem` 兼容 ZX279132 独立 `nnp.ko` 的 TUN V2 接口。
+- 真机验证：`/proc/<pid>/fd` 出现 `/dev/zx279133-sec`，SEC `pd1_hw_fifo` 计数增长、`TlsTxSw/TlsRxSw` 增长、`TlsDecryptError=0`（详见 `docs/硬件加速利用评估.md` §8）。
+
+## 更早版本
+
+`v2.0.0-r30` … `v2.0.0-r39` 的增量说明见 GitHub Releases 与 `docs/变更说明-硬件加速与kTLS联动.md`。

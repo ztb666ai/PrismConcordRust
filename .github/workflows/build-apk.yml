@@ -47,7 +47,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: /tmp/concord
-          key: concord-stage2-27ebb25b
+          key: concord-stage2-dc5ffb5d
 
       - name: 准备 zig cc 交叉编译工具链
         run: |
@@ -246,7 +246,7 @@ jobs:
           test -f out/tree/etc/prism/ui/index.html || { echo "ERROR: 面板未进入安装树"; exit 1; }
           du -sh out/tree/etc/prism/ui
 
-          VER="2.0.0-r40"
+          VER="2.0.0-r41"
           printf '%s\n' "${VER} (core ${CONCORD_NAME:-unknown})" \
             > out/tree/usr/libexec/prism/version
 
@@ -324,33 +324,24 @@ jobs:
           tag_name: ${{ inputs.release_tag }}
           name: ${{ inputs.release_tag }}
           body: |
-            luci-app-prism（concord 版）安装包
+            luci-app-prism（concord 版）安装包 r41
 
             **方式一（推荐）**
-            `apk add --allow-untrusted luci-app-prism-2.0.0-r40.apk`
+            `apk add --allow-untrusted luci-app-prism-2.0.0-r41.apk`
 
             **方式二**
             `tar xzf luci-app-prism-full.tar.gz -C /` 然后 `/etc/init.d/prism restart`
 
-            - 核心已内置：`/etc/prism/core/concord`（自建静态 musl 版 v0.1.1.3，jemalloc，42.3 MiB）
-            - r37 起内置 MetaCubeXD 控制面板到 `/etc/prism/ui`，装完即可用
-              `http://<路由器IP>:9090/ui/` 打开，不再需要点「更新控制面板 UI」
-              （该按钮是路由器端同步下载 GitHub 资源，慢链路会报 `XHR request timed out`）
-            - r38 起该按钮改为后台任务 + 状态轮询（默认 300s 上限、断点续传），
-              慢链路下不会再同步超时；超过 8 分钟仍会提示「任务仍在后台进行」
-            - r39 起 prism-mem 兼容 ZX279132 独立 `nnp.ko` 的 TUN V2 接口
-              （`/dev/nnp` + ioctl magic `'V'`），原实现只认 `/dev/zx279133-ctl` + `'N'`
-            - r30 起 post-install 会自动 `rpcd reload`，装完即可在 LuCI 导入配置，
-              不会再出现 `luci.prism ... Object not found`
-            - r31 起不再向 concord 写 mihomo 专属的 `tun.inet4-address` /
-              `tun.inet6-address`，启动日志不再有 `unknown key` 与
-              `TUN captures other traffic` 两条误导告警
-            - r35 起 /status 增加 `metrics` 字段，并由 cron 每分钟采样 RSS/CPU/带宽/连接数
-            - r33 起 profile 里的 `dns.fake-ip-filter` / `fake-ip-filter-mode` 优先，
-              不再被 uci 的 fakeip_filter 列表整段覆盖（支持 `rule-set:` mrs 引用）
-            - 依赖：无（静态 musl，不再需要 `libstdc++.so.6` / `libgcc_s.so.1`）
-            - 包由 Alpine `apk mkpkg` 打制，未签名（设备不认签名），所以需要 `--allow-untrusted`
-            - prism-mem 由 zig cc 交叉编译为 aarch64-linux-musl 静态二进制（不再依赖 OpenWrt SDK），
-              因此包本身无任何运行库依赖；CI 会把产物装进空 rootfs 自检后再上传
+            ## r41 变更（核心 `prism-v0.1.3`，基于 concord `df29cc11`）
+            - **重新构建核心**：`prism-v0.1.3`（`concord-linux-arm64.gz`，22,149,909 B，sha256 `dc5ffb5d…9872`，解压 44,470,168 B）随包内置到 `/etc/prism/core/concord`（静态 musl + jemalloc，4 KiB 页）
+            - **P4 套件偏好**：TLS 优先 AES-GCM（TLS1.3 `AES_128/256_GCM`、TLS1.2 ECDHE AES-GCM 排在 ChaCha20 / CBC 前），避免 P0/P1 因协商到 ChaCha20 而静默落空
+            - **P1 kTLS 正确性**：TX 强制整记录写，拒绝部分写与 writev 合批；收到 KeyUpdate 快速失败而非静默忽略
+            - **P0 QUIC HP 硬件化**：头部保护改走 SEC `AES_128_ECB`（`ZX_SEC_ALG_AES_128_ECB=17`），设备不可用时自动回退软件
+            - **上游同步**：合并 `concord-net/concord` 7 个提交（socks5 close-all 应答、netstack 关闭连接测试修复 `link did not settle`、ShadowTLS v2 测试等），保留 OpenWrt-only CI
+            - **CI 全绿**：合并后的 xtask 门禁（workspace lints / `reason` / `Tasks` / tunables）修复完成，`ci` 5 个 job 与 `build-prism` 均通过
+            - **测试稳定性**：Interop `udp_round_trip` 忽略非期望回显的杂包并在超时中报出来源；mesh 测试修复桥登记竞态
+            - 兼容性：`CONCORD_KTLS=1`、`CONCORD_DYNAMIC_DIRECT=0`、`PRISM_NO_HW_SEC=1` 等开关与此前一致；无新增运行库依赖（静态 musl）
+
+            完整历史见仓库 `CHANGELOG.md` 与 `docs/`。
           files: out/*
           fail_on_unmatched_files: false
