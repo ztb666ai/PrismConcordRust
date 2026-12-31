@@ -307,12 +307,12 @@ jobs:
             luci-app-prism（concord 版）安装包
 
             **方式一（推荐）**
-            `apk add --allow-untrusted luci-app-prism-2.0.0-r39.apk`
+            `apk add --allow-untrusted luci-app-prism-2.0.0-r40.apk`
 
             **方式二**
             `tar xzf luci-app-prism-full.tar.gz -C /` 然后 `/etc/init.d/prism restart`
 
-            - 核心已内置：`/etc/prism/core/concord`（v0.1.1.3）
+            - 核心已内置：`/etc/prism/core/concord`（自建静态 musl 版 v0.1.1.3，jemalloc，42.3 MiB）
             - r37 起内置 MetaCubeXD 控制面板到 `/etc/prism/ui`，装完即可用
               `http://<路由器IP>:9090/ui/` 打开，不再需要点「更新控制面板 UI」
               （该按钮是路由器端同步下载 GitHub 资源，慢链路会报 `XHR request timed out`）
@@ -328,7 +328,7 @@ jobs:
             - r35 起 /status 增加 `metrics` 字段，并由 cron 每分钟采样 RSS/CPU/带宽/连接数
             - r33 起 profile 里的 `dns.fake-ip-filter` / `fake-ip-filter-mode` 优先，
               不再被 uci 的 fakeip_filter 列表整段覆盖（支持 `rule-set:` mrs 引用）
-            - 依赖：musl 动态产物，需要设备已有 `libstdc++.so.6` / `libgcc_s.so.1`
+            - 依赖：无（静态 musl，不再需要 `libstdc++.so.6` / `libgcc_s.so.1`）
             - 包用 SDK 私钥签名，设备不认这个 key，所以需要 `--allow-untrusted`
           files: out/*
           fail_on_unmatched_files: false
