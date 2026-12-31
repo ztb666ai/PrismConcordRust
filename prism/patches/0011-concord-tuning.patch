@@ -45,11 +45,14 @@ index c7bec26..b1b4b02 100644
  	procd_open_instance "core"
  	if [ -x "$PROG_RUN" ]; then
  		if [ "$core_type" = "concord" ]; then
-@@ -275,6 +291,9 @@ start_service() {
+@@ -275,6 +291,12 @@ start_service() {
  		procd_append_param env PRISM_SQM_TUNNEL_QOS=0
  	fi
  	procd_append_param env QUIC_GO_DISABLE_GSO=1
 +	if [ "$core_type" = "concord" ]; then
++		# ktls_tx 同时控制 Go 核的 PRISM_NO_KTLS 与 Rust 核的 CONCORD_KTLS；
++		# 关闭 sec/npu offload 时上面已把 ktls_tx 归零，这里自然不会开启。
++		[ "$ktls_tx" -ne 0 ] && procd_append_param env CONCORD_KTLS=1
 +		config_list_foreach config concord_env append_concord_env
 +	fi
  	[ -n "$GO_MEMLIMIT" ] && procd_append_param env "GOMEMLIMIT=$GO_MEMLIMIT"
