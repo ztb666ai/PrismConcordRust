@@ -26,12 +26,25 @@ needed    = ["libstdc++.so.6", "libgcc_s.so.1", "libc.so"]
 gz_ratio  = "49.1% (15.9 MiB)"
 
 [asset.stage2]
-# 阶段 2：自建，静态 musl + 裁剪，目标 <= 15 MiB
-builder   = "github-actions"
+# 阶段 2：自建（2026-12-31 构建成功并已发布 Release，run 52898378963）
+# 产物是静态 musl（无 PT_INTERP、无 DT_NEEDED），不再依赖 libstdcpp6 / libgcc_s，
+# 这是相对官方 stage1 的主要收益；代价是体积变大（静态链接 libc/libstdc++）。
+builder   = "ztb666ai/concord @ .github/workflows/build-prism.yml"
+release   = "https://github.com/ztb666ai/concord/releases/tag/prism-v0.1.1"
+name      = "concord-linux-arm64.gz"
+url       = "https://github.com/ztb666ai/concord/releases/download/prism-v0.1.1/concord-linux-arm64.gz"
+sha256    = "4b4449f6f3cda32d3e8f3813aa08c19907f5a086285c75213cac76eb8ae0ee1a"
+size      = 22119466                      # .gz 体积
+uncompressed_size = 44404584               # 42.3 MiB，strip 后
+gz_ratio  = "49.8% (21.1 MiB)"
+interp    = "none（静态链接）"
+needed    = []
 command   = "cargo run --locked -p xtask -- dist --target aarch64-unknown-linux-musl"
 features  = "jemalloc"                    # musl 必带，否则丢失低 RSS 优势
-extra     = "恢复 crt-static、禁用 tsnet（上游为加载 tailscale .so 才关掉静态链接）"
+extra     = "JEMALLOC_SYS_WITH_LG_PAGE=12（4 KiB 页）；musl 目标默认 crt-static，无需改 xtask"
 musl_tc   = "https://github.com/cross-tools/musl-cross/releases/download/20261001/aarch64-unknown-linux-musl.tar.xz"
+musl_tc_sha256 = "7bf54ef24ecbca3f418e6b74ddc055e3a23b2cbf31ffc0b9a25775189df344ad"
+consumed_by = "build-apk.yml（bundled core 与 prism 诊断页自动下载都指向本节）"
 
 [capacity]
 # G7611V2 kernel 槽位 0x03000000 = 48 MiB，装不下 32.3 MiB 核心 + rootfs

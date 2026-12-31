@@ -1,0 +1,139 @@
+diff --git a/root/etc/config/prism b/root/etc/config/prism
+index 5c4195a..76cddb7 100644
+--- a/root/etc/config/prism
++++ b/root/etc/config/prism
+@@ -9,6 +9,7 @@ config main 'config'
+ 	option singbox_core_path '/etc/prism/core/sing-box'
+ 	option concord_core_path '/etc/prism/core/concord'
+ 	option concord_github_repo 'ztb666ai/concord'
++	option concord_memory_limit '0'
+ 	option github_repo 'v62p7w24s9-pixel/mihomo-zte'
+ 	option singbox_github_repo 'v62p7w24s9-pixel/sing-box-zte'
+ 	option github_channel 'stable'
+diff --git a/root/usr/libexec/prism/prism-ctl b/root/usr/libexec/prism/prism-ctl
+index 952e5e1..da2124f 100644
+--- a/root/usr/libexec/prism/prism-ctl
++++ b/root/usr/libexec/prism/prism-ctl
+@@ -164,11 +164,14 @@ probe_core_version() {
+ 	fi
+ 	case "$bin" in
+ 		*concord*)
+-			# Concord 没有 -v/version 子命令，且 `concord -v` 会进入宿主模式阻塞在 stdin 上；
+-			# `concord run -h` 是唯一无副作用且立即返回的探测方式。
+-			if out="$(MIHOMO_NO_HW_SEC=1 SINGBOX_NO_HW_SEC=1 PRISM_NO_HW_SEC=1 "$bin" run -h 2>&1)" && \
+-			   printf '%s\n' "$out" | grep -q 'Usage: concord'; then
+-				out="Concord (no version command)"
++			# `concord --version` 输出裸版本号（0.1.1），立即退出；不要用 `-v`/`-h`，
++			# 那会走宿主模式阻塞在 stdin 上。旧版本没有 --version 时退回 `run -h` 探测。
++			if out="$(MIHOMO_NO_HW_SEC=1 SINGBOX_NO_HW_SEC=1 PRISM_NO_HW_SEC=1 "$bin" --version 2>/dev/null)" && \
++			   printf '%s\n' "$out" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+'; then
++				out="Concord ${out%%[[:space:]]*}"
++			elif out="$(MIHOMO_NO_HW_SEC=1 SINGBOX_NO_HW_SEC=1 PRISM_NO_HW_SEC=1 "$bin" run -h 2>&1)" && \
++			     printf '%s\n' "$out" | grep -q 'Usage: concord'; then
++				out="Concord (unknown version)"
+ 			else
+ 				out=""
+ 			fi
+@@ -4282,7 +4285,7 @@ cmd_apply_profile() {
+ 
+ cmd_validate_profile() {
+ 	load_uci_cfg
+-	local req_path="${1:-}" stage_src="${2:-}" target_path="" src_file="" fmt="" core_bin="" test_dir="$RUNTIME_DIR/validate.$$" out="" rc=0 cleanup_stage=0
++	local req_path="${1:-}" stage_src="${2:-}" target_path="" src_file="" fmt="" core_bin="" test_dir="$RUNTIME_DIR/validate.$$" out="" rc=0 cleanup_stage=0 vtype=""
+ 	if ! target_path="$(safe_profile_target_path "$req_path")"; then
+ 		[ -n "$stage_src" ] && rm -f "$stage_src" 2>/dev/null || true
+ 		json_error "invalid profile path"
+@@ -4365,12 +4368,13 @@ cmd_validate_profile() {
+ 			json_error "YAML structure check failed: missing proxies/rules keys"
+ 			return 1
+ 		fi
+-		if ! core_bin="$(resolve_core_bin_for_type mihomo)"; then
++		vtype="${CFG_CORE_TYPE:-mihomo}"
++		if ! core_bin="$(resolve_core_bin_for_type "$vtype")"; then
+ 			[ "$cleanup_stage" -eq 1 ] && rm -f "$stage_src" 2>/dev/null || true
+ 			json_init
+ 			json_add_boolean ok 1
+ 			json_add_boolean core_checked 0
+-			json_add_string message "YAML basic structure valid (install core binary for full mihomo -t syntax verification)"
++			json_add_string message "YAML basic structure valid (install ${vtype} core binary for full -t syntax verification)"
+ 			json_dump
+ 			echo ""
+ 			return 0
+@@ -4390,12 +4394,17 @@ cmd_validate_profile() {
+ 		fi
+ 		write_runtime_yaml_to "$src_file" "$test_dir/config.yaml" 0
+ 		[ "$cleanup_stage" -eq 1 ] && rm -f "$stage_src" 2>/dev/null || true
+-		if [ "${CFG_CORE_TYPE:-mihomo}" = "concord" ]; then
+-			# concord 没有 -t 子命令（`concord -v` 还会进宿主模式阻塞在 stdin 上），
+-			# 它只在 run 时校验配置。这里不启动第二个实例（会与运行中的内核抢端口），
+-			# 只把结论如实告诉用户，真正的校验交给启动流程和日志。
+-			rc=0
+-			out="concord has no -t subcommand; the profile is validated when the core starts (check logread -e prism)"
++		if [ "$vtype" = "concord" ]; then
++			# concord 0.1.1 起提供 `-t -c <file>`：只加载 profile、不监听端口，
++			# 放行时 exit 0 并输出 {"warnings":[...]}，拒绝时 exit 1 并输出 {"error":...}。
++			out="$("$core_bin" -t -c "$test_dir/config.yaml" 2>&1)" || rc=$?
++			if [ "$rc" -eq 0 ]; then
++				if printf '%s\n' "$out" | grep -q '"warnings":\[\]'; then
++					out="concord check passed (configuration valid)"
++				else
++					out="concord check passed with warnings: $out"
++				fi
++			fi
+ 		else
+ 			out="$(MIHOMO_NO_HW_SEC=1 "$core_bin" -t -d "$test_dir" -f "$test_dir/config.yaml" 2>&1)" || rc=$?
+ 		fi
+@@ -4984,7 +4993,12 @@ verify_and_stage_core_elf() {
+ 	# 同 detect_elf_core_type：concord 必须先探测，否则 -v 会阻塞在 stdin 上。
+ 	ver_out="$(MIHOMO_NO_HW_SEC=1 SINGBOX_NO_HW_SEC=1 PRISM_NO_HW_SEC=1 "$stage_bin" run -h 2>&1)" || ver_out=""
+ 	if printf '%s\n' "$ver_out" | grep -q 'Usage: concord'; then
+-		ver_out="Concord (no version command)"
++		ver_out="$(MIHOMO_NO_HW_SEC=1 SINGBOX_NO_HW_SEC=1 PRISM_NO_HW_SEC=1 "$stage_bin" --version 2>/dev/null || true)"
++		if printf '%s\n' "$ver_out" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+'; then
++			ver_out="Concord ${ver_out%%[[:space:]]*}"
++		else
++			ver_out="Concord (unknown version)"
++		fi
+ 	else
+ 		ver_out="$(MIHOMO_NO_HW_SEC=1 SINGBOX_NO_HW_SEC=1 PRISM_NO_HW_SEC=1 "$stage_bin" -v 2>&1)" || ver_out=""
+ 		if [ -z "$ver_out" ] || printf '%s\n' "$ver_out" | grep -Eiq '(unknown flag|unknown shorthand|flag provided but not defined)'; then
+@@ -5005,6 +5019,16 @@ verify_and_stage_core_elf() {
+ 		STAGE_CORE_ERR="core type mismatch: target slot is Mihomo, but binary is sing-box"
+ 		return 1
+ 	fi
++	if [ "$expect_type" = "concord" ] && printf '%s\n' "$ver_out" | grep -Eq '^(Mihomo|Clash|sing-box version)'; then
++		rm -f "$stage_bin"
++		STAGE_CORE_ERR="core type mismatch: target slot is concord, but binary is not concord"
++		return 1
++	fi
++	if [ "$expect_type" != "concord" ] && printf '%s\n' "$ver_out" | grep -Eq '^Concord'; then
++		rm -f "$stage_bin"
++		STAGE_CORE_ERR="core type mismatch: target slot is ${expect_type}, but binary is concord"
++		return 1
++	fi
+ 	ver_line="$(printf '%s\n' "$ver_out" | grep -E '^(Mihomo|Clash|sing-box version)' | head -n 1 || true)"
+ 	[ -n "$ver_line" ] || ver_line="$(printf '%s\n' "$ver_out" | head -n 1 || true)"
+ 	if [ -z "$ver_line" ]; then
+diff --git a/root/usr/libexec/prism/prism-run b/root/usr/libexec/prism/prism-run
+index 8e4d24a..887462c 100644
+--- a/root/usr/libexec/prism/prism-run
++++ b/root/usr/libexec/prism/prism-run
+@@ -54,7 +54,17 @@ elif [ "$CORE_TYPE" = "concord" ]; then
+ 	for _f in geosite-cn.mrs geoip-cn.srs geosite-cn.srs GeoSite.dat geoip.dat geoip.metadb; do
+ 		[ -f "$GEO_DIR/$_f" ] && cp -f "$GEO_DIR/$_f" "$CONCORD_HOME/$_f"
+ 	done
+-	"$CORE_BIN" run -d "$CONCORD_HOME" -c "$RUNTIME_DIR/config.yaml" &
++	# 可选：内核内存看门狗（`--memory-limit <字节>` 会同时打开看门狗）。
++	# uci concord_memory_limit 以 MiB 计；0/off/空 = 不启用。内存吃紧时内核会先
++	# 关闭部分连接而不是被内核 OOM killer 杀掉导致整机断网。
++	CONCORD_MEM_MIB="$(uci -q get prism.config.concord_memory_limit 2>/dev/null || echo 0)"
++	case "$CONCORD_MEM_MIB" in
++		''|0|off|OFF|false|no) CONCORD_MEM_ARGS="" ;;
++		*[!0-9]*) CONCORD_MEM_ARGS="" ;;
++		*) CONCORD_MEM_ARGS="--memory-limit $((CONCORD_MEM_MIB * 1048576))" ;;
++	esac
++	# shellcheck disable=SC2086
++	"$CORE_BIN" run -d "$CONCORD_HOME" -c "$RUNTIME_DIR/config.yaml" $CONCORD_MEM_ARGS &
+ else
+ 	"$CORE_BIN" -d "$RUNTIME_DIR" -f "$RUNTIME_DIR/config.yaml" &
+ fi
