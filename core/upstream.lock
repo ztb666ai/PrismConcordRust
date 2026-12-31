@@ -26,21 +26,24 @@ needed    = ["libstdc++.so.6", "libgcc_s.so.1", "libc.so"]
 gz_ratio  = "49.1% (15.9 MiB)"
 
 [asset.stage2]
-# 阶段 2：自建（2026-12-31 构建成功并已发布 Release，run 52991409117）
-# 核心基于 ztb666ai/concord @ df29cc11（上游 concord-net/concord 同步后的 main）：
+# 阶段 2：自建（2027-01-01 构建成功并已发布 Release，run 53008507026）
+# 核心基于 ztb666ai/concord @ 560c84a9（df29cc11 + DIRECT offload 修复）：
+# 修复 direct offload worker 启动时探测 inet prism 表失败即退出的问题——
+# 核心启动阶段（TUN 就绪、prism-ctl 装表前）就有 DIRECT 拨号，worker 一退出
+# 后续 DIRECT 学习全部丢失；现在每批懒探测、失败不退出、add 失败自动重探。
 # 在 P0 QUIC 载荷→/dev/zx279133-sec、P1 kTLS（CONCORD_KTLS=1 开启）、
 # P3 DIRECT 动态学习写 prism nft 集合之上，加入 P4 强制 AES-GCM 套件偏好、
 # kTLS 整记录写 / KeyUpdate 快速失败、QUIC HP 走 SEC AES-128-ECB；
 # 默认安全回退软件路径。产物是静态 musl（无 PT_INTERP、无 DT_NEEDED），
 # 不再依赖 libstdcpp6 / libgcc_s，这是相对官方 stage1 的主要收益；
 # 代价是体积变大（静态链接 libc/libstdc++）。
-builder   = "ztb666ai/concord @ .github/workflows/build-prism.yml (main df29cc11)"
-release   = "https://github.com/ztb666ai/concord/releases/tag/prism-v0.1.3"
+builder   = "ztb666ai/concord @ .github/workflows/build-prism.yml (main 560c84a9)"
+release   = "https://github.com/ztb666ai/concord/releases/tag/prism-v0.1.4"
 name      = "concord-linux-arm64.gz"
-url       = "https://github.com/ztb666ai/concord/releases/download/prism-v0.1.3/concord-linux-arm64.gz"
-sha256    = "dc5ffb5da3c9372373fc709e5575bc9a00219743a4954344a7de3e3704a39872"
-size      = 22149909                      # .gz 体积
-uncompressed_size = 44470168               # 42.4 MiB，strip 后
+url       = "https://github.com/ztb666ai/concord/releases/download/prism-v0.1.4/concord-linux-arm64.gz"
+sha256    = "b0ae35e24d981dbd53fd49c1a7afd59784f43fbc742276e699ec5609bf0e2f38"
+size      = 22154823                      # .gz 体积
+uncompressed_size = 44470216               # 42.4 MiB，strip 后
 gz_ratio  = "49.8% (21.1 MiB)"
 interp    = "none（静态链接）"
 needed    = []

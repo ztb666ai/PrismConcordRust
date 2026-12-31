@@ -3,6 +3,21 @@
 本项目（Prism / Concord，仅面向 OpenWrt / ZWRT aarch64-musl）安装包与内置 concord 核心的变更记录。
 安装包版本形如 `v2.0.0-rNN-concord`（包内文件 `luci-app-prism-2.0.0-rNN.apk`），内置核心由 `ztb666ai/concord` 的 `prism-vX.Y.Z` Release 提供。
 
+## v2.0.0-r43-concord — 2027-01-01
+
+内置核心：`ztb666ai/concord prism-v0.1.4`（commit `560c84a9`，`build-prism` run `53008507026`）。
+
+### 核心（concord）
+
+- **修复 DIRECT 动态直连学习不生效**：`direct_offload` worker 启动时一次性探测 `nft list table inet prism`，失败即退出。核心启动阶段（TUN 就绪、prism-ctl 装表前）就会有 DIRECT 拨号，所以探测必然失败，之后所有 `note()` 学习都进了已关闭的通道（`try_send` 报 closed），`dynamic_direct_v4/v6` 集合恒为空。修复后 worker 常驻：每批懒探测，表未就绪就等下一批；`nft add` 失败则丢弃本批记忆并重新探测（应对表被重建）。真机验证：microsoft / live.com 等直连域名 IP 已进入集合。
+- 该修复的分支 CI（run `53003327124`）Lint / Test / Release build / Vendored crates / Interop 5 job 全绿后合入 main（`560c84a9`）。
+
+### 安装包（prism）
+
+- 补丁 0015：`prism-ctl` 生成配置时不再给 concord 写 `external-ui-url`（concord 启动报 WARNING 并忽略；面板由 prism 自维护，只对 mihomo 系核心写该键）。
+- `core/upstream.lock` / 缓存键升级到 `prism-v0.1.4`（gz sha256 `b0ae35e2…f238`，22,154,823 B；解压 44,470,216 B）。
+- 升包后需 `/etc/init.d/prism restart`（apk upgrade 路径不执行 post-install）。
+
 ## v2.0.0-r42-concord — 2026-12-31
 
 内置核心：仍为 `ztb666ai/concord prism-v0.1.3`（未重新构建，commit `df29cc11`）。
