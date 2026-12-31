@@ -1,5 +1,7 @@
 # 优化待办：MASQUE 与 EdgeTunnel
 
+> **目标平台说明**：本项目仅面向 **OpenWrt / ZWRT**（中兴 ZX279133，aarch64 Linux + musl，`/dev/zx279133-sec`）使用；Android / Windows / macOS 不是目标平台，相关 CI job 已移除。
+
 记录 2026-12-28 的分析结论，供下次继续。所有数据来自 ZX279133 设备（192.168.2.5）实测，
 测速时必须抓 `/connections` 校验 `chains`，避免落到 DIRECT 规则（`DOMAIN-SUFFIX,cloudflare.com,DIRECT`
 曾导致整轮对比数据作废）。

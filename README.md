@@ -1,5 +1,7 @@
 # PrismConcordRust
 
+> **目标平台说明**：本项目仅面向 **OpenWrt / ZWRT**（中兴 ZX279133，aarch64 Linux + musl，`/dev/zx279133-sec`）使用；Android / Windows / macOS 不是目标平台，相关 CI job 已移除。
+
 在 ZWRT（中兴 ZX279133 平台 OpenWrt）上，用 **Prism 的 LuCI 界面**驱动 **Concord（Rust/mihomo 兼容内核）**，
 并给它接上 **中兴 SEC 硬件加密引擎**（`/dev/zx279133-sec`）的项目。
 
@@ -103,7 +105,7 @@ profile 侧的保守优化可复用 `prism/scripts/optimize-profile.py <in.yaml>
 - [x] M3 接入 Concord（fork `ztb666ai/concord`，已进 `main`）：P0 QUIC 载荷 → SEC（`70f4563`）、
       P3 dynamic DIRECT 写 nft 集合（`70f4563`）、P1 kTLS（`feabc12`，`CONCORD_KTLS=1` 开启）、
       环境开关对齐 prism（`e3a2bb7`）；`0011-concord-tuning.patch` 令 UCI `ktls_tx` 联动 `CONCORD_KTLS`（`40f92f9`）；
-      Linux CI 检查通过（Android/Windows/Test 为基线遗留失败，详见 `docs/硬件加速利用评估.md` §7）
+      OpenWrt 目标 CI 已精简并通过（Lint / Release build / Interop / Vendored crates / `build-prism` aarch64-musl 构建；仅剩 netstack 2 个基线用例，详见 `docs/硬件加速利用评估.md` §7）
 - [x] M3 真机验收（部分）：`luci-app-prism-2.0.0-r40.apk` 已装机，API `/version=v0.1.2`，
       `/proc/<pid>/fd` 出现 `/dev/zx279133-sec`，3 次 MASQUE 延迟测试使 SEC `pd1_hw_fifo` +131 ops / +91,903 B（0 新增错误），
       `CONCORD_KTLS=1` 下 `/proc/net/tls_stat` 的 `TlsTxSw`/`TlsRxSw` 增长（18）；

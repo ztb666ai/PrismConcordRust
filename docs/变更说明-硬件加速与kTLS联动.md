@@ -2,6 +2,7 @@
 
 > 日期：2026-12-31
 > 涉及仓库：`ztb666ai/concord`、`ztb666ai/PrismConcordRust`
+> 目标平台：**仅 OpenWrt / ZWRT（aarch64 Linux + musl，中兴 ZX279133 / `/dev/zx279133-sec`）**；Android / Windows / macOS 不是目标平台，相关 CI job 已移除
 > 目标设备：ZWRT 25.12-SNAPSHOT-261231-0833 / `zte/zx279132`（aarch64，398 MiB，内核 7.3.10，`/dev/zx279133-sec`）
 > 约束：直接 commit 到 main（不走 PR）；构建/测试只在 GitHub Actions；**未修改任何 YAML / 订阅文件**
 
@@ -107,4 +108,4 @@
 2. P0 头部保护已搬 SEC AES-128-ECB（硬件失败回退软件）；`IOC_SUBMIT_BATCH` 64 包合批与 `MIN_HW_BYTES=128` 阈值尚未启用，需结合真实吞吐与 CPU 占用再评估。
 3. P3 只写 nft 集合；`dynamic_direct_v4/v6` 元素增长、`PRISM_NO_HW_SEC=1` 与 kTLS 开/关的吞吐 A/B 待补；首包 NPU 卸载（`0x0e DirectBatch`）未联动。
 4. SEC `pd1_hw_fifo` 的 `err` 计数缓增（9→16→23）已定位：驱动 `257-crypto-zx279133-ipsec.patch` 中 `err` 即 `pd1_errors`，仅在 `zx_pd1_complete_one_locked` 收到 `hw_err != 0` 时递增；`zx_decode_pd_status` 将 ICV 校验失败记为 `-EBADMSG`，加密方向会归零，因此主要是解密方向 GCM tag 校验失败（公网非法/过期 QUIC 包），`concord-sec` 映射为 `DecryptError` 丢弃。实测后续 +30 ops 与 63 次 kTLS 握手期间 `err` 未增长，属预期行为，无需修复。
-5. CI 回归闸门：目标平台仅 OpenWrt / aarch64 Linux，Android / Windows / macOS 的 job 不再作为验收与修复对象；Linux 侧剩余 netstack 2 个 `link did not settle`（`359684e` 遗留）待处理或标记忽略。
+5. CI 回归闸门（`c39bd0c` 已精简）：目标平台仅 OpenWrt / ZWRT（aarch64 Linux + musl），已移除 Android / Windows / macOS job 与 NDK action，`build-prism.yml` 在每次 PR / main push 构建 `aarch64-unknown-linux-musl`；Linux 侧剩余 netstack 2 个 `link did not settle`（`359684e` 遗留）待处理或标记忽略。
