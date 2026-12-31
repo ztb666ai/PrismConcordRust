@@ -79,7 +79,7 @@ jobs:
           set -eu
           # 固定版本 + 本地校验过的 sha256；来源 Alpine v3.23 主仓库
           APK_TOOLS_URL=https://dl-cdn.alpinelinux.org/alpine/v3.23/main/x86_64/apk-tools-static-3.0.15-r0.apk
-          APK_TOOLS_SHA=36928484b59f36b321ab5bddc7332f6351c72fab841b53e777e52f9fa1e8a680
+          APK_TOOLS_SHA=3c82b5702b799eae126d4d4f5a794fa46e17d98d35512ef19f104593102994ca
           curl -fsSL --http1.1 --retry 5 --retry-delay 5 --retry-all-errors \
             --connect-timeout 20 --max-time 300 -o /tmp/apk-tools-static.apk "$APK_TOOLS_URL"
           echo "$APK_TOOLS_SHA  /tmp/apk-tools-static.apk" | sha256sum -c -
