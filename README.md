@@ -30,9 +30,13 @@ PrismConcordRust/
 ├── docs/                  设计与调研
 │   ├── 可行性方案.md       三仓库契约对照、分档路线、8 处补丁、验证路径
 │   ├── ADR-0001-地基决策.md 上游版本 pin、二进制来源、体积预算、许可合规
+│   ├── 硬件加速利用评估.md  哪些流量吃到 NPU/SEC、Concord 现状与接入路线（2026-12-31）
+│   ├── 代理配置优化建议.md  profile 可改/不可改、optimize-profile.py 的 14 条变换
+│   ├── 优化待办-MASQUE与EdgeTunnel.md 设备实测基线与待办
 │   └── M0-M1-上机清单.md    设备侧逐步操作、判据、失败对照、回滚
 ├── prism/                 对 luci-app-prism 的改动
-│   └── patches/           *.patch 与 series（0001-... 按顺序）
+│   ├── patches/           *.patch 与 series（0001-... 按顺序）
+│   └── scripts/           optimize-profile.py / accel-report.sh / fakeip-sync / metrics / ui-config
 ├── core/                  对 Concord 源码的改动
 │   ├── upstream.lock      上游 commit / 资产 / sha256 的唯一真源
 │   └── patches/
@@ -92,13 +96,14 @@ profile 侧的保守优化可复用 `prism/scripts/optimize-profile.py <in.yaml>
       内置静态 concord（42.3 MiB）与面板，无运行库依赖
 - [x] 安装树完整：`prism-mem` 已交叉编译并部署（CI 必须在 .config 里选中包，否则 compile 静默跳过）
 - [x] 稳定性基线：12 分钟采样 RSS 42 MB ±1 MB、线程 3、系统可用内存稳定，无泄漏迹象
-- [ ] M3 硬件加密：`/dev/zx279133-sec` 可用（arena 1 MB / 256 会话 / batch 64 / alg_mask 0x1ffffe），
-      `prism-mem --selftest` PASS；尚缺 Rust 侧 arena mmap 与 ZxOp 提交实现
-- [x] M3 的 `sec/` crate 骨架（UAPI 常量 + ioctl + AEAD 门面；**未编译验证**，本机无 Rust 工具链）
-- [ ] M3 硬件路径（arena mmap + `ZxOp` 提交）
+- [x] 硬件加速利用评估：Prism 层（nft 旁路 + NPU TUN V2）对 Concord 已生效；**代理隧道加密仍未接 SEC/kTLS**
+      （详见 `docs/硬件加速利用评估.md`，设备侧可用 `prism/scripts/accel-report.sh` 体检）
+- [x] `sec/` crate：UAPI/ioctl/arena mmap/`SUBMIT_BATCH`/AEAD 门面/QUIC packet AEAD 与头部保护/`secprobe`，
+      `sec-ci` 通过（host test + aarch64-musl check + secprobe artifact）
+- [ ] M3 接入 Concord：quinn/rustls AEAD 换 SEC（P0，MASQUE 最受益）→ kTLS（P1）→ dynamic DIRECT 学习（P3）
 
 ## 非目标
 
 - 不 fork ZWRT 主仓库（走 overlay / 补丁方式接入其构建）。
 - 不改 prism 的数据面逻辑（nft / TPROXY / NPU 保持原样）。
-- 不做 kTLS 零拷贝（二期评估，收益高但需改 Concord transport 层）。
+- 暂不在本轮接入 kTLS / SEC 到 Concord 发布包（需先真机 secprobe 验证；路线见 `docs/硬件加速利用评估.md`）。

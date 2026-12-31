@@ -30,8 +30,10 @@ QUIC 1200 B 包 614 Mbps / 65k pkt/s；QUIC 头部保护 537k pkt/s。当前 WAR
    `PacketKey` / `HeaderKey`（trait 公开，无需 fork quinn）；
 3. `concord-quic` 构建 `quinn::ClientConfig` 处换 crypto backend。
 
-前置成本（必须先确认）：需要自编译 concord 源码，上游依赖 `aws-lc` 是 C/CMake，
-需要一套 musl 交叉构建流水线。建议先只做“rustls 补丁 + 本地构建跑通”，再决定是否纳入发布。
+前置成本（已具备）：自建静态 concord 的 CI 已跑通（`ztb666ai/concord` 的 `build-prism.yml`）；
+Rust 侧 `sec/` crate 已具备 UAPI/arena/`SUBMIT_BATCH`/AEAD 门面/QUIC packet AEAD + 头部保护（`sec-ci` 通过）。
+仍缺：先真机跑 `secprobe` 验证，再 patch vendored rustls/quinn 注入 `SecQuicKey`，详见
+`docs/硬件加速利用评估.md` §5（P0）。
 
 注意：SEC 只能加速 QUIC 的 AES-GCM 部分，WireGuard 的 ChaCha20 无法加速，
 预计可省这条路径 30~50% 的加密 CPU。

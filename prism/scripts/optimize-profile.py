@@ -122,6 +122,92 @@ RULES = [
         ),
         True,
     ),
+    # --- 健康探测风暴治理：url-test 组默认 every 300s + lazy=false，会周期性对组内
+    # --- 全部节点做一次真实建连探测。WARPAUTO(31)/WARPAI(83) 全是 MASQUE/QUIC 节点，
+    # --- 一次全量探测就是 114 条 QUIC 握手，在 2 核 ZX279133 上直接和代理流量抢 CPU。
+    (
+        "WARPAUTO 组：降频 + lazy（31 个 MASQUE 节点默认每 300s 全量握手）",
+        L(
+            "  - name: WARPAUTO",
+            "    type: url-test",
+            "    proxies:",
+        ),
+        L(
+            "  - name: WARPAUTO",
+            "    type: url-test",
+            "    url: https://www.gstatic.com/generate_204",
+            "    interval: 1800 # 原缺失（默认 300s）",
+            "    timeout: 1500",
+            "    tolerance: 100",
+            "    lazy: true    # 原缺失：用不到的节点不探测",
+            "    proxies:",
+        ),
+        True,
+    ),
+    (
+        "WARPAI 组：降频 + lazy（83 个 MASQUE 节点默认每 300s 全量握手）",
+        L(
+            "  - name: WARPAI",
+            "    type: url-test",
+            "    proxies:",
+        ),
+        L(
+            "  - name: WARPAI",
+            "    type: url-test",
+            "    url: https://www.gstatic.com/generate_204",
+            "    interval: 1800 # 原缺失（默认 300s）",
+            "    timeout: 1500",
+            "    tolerance: 100",
+            "    lazy: true    # 原缺失：用不到的节点不探测",
+            "    proxies:",
+        ),
+        True,
+    ),
+    (
+        "AI地区兜底：探测降频 350→1800、超时 600→1500、补 lazy",
+        L(
+            "    interval: 350",
+            "    tolerance: 50",
+            "    timeout: 600",
+        ),
+        L(
+            "    interval: 1800 # 原 350：覆盖 Airport1 筛选后的全部节点，降频",
+            "    tolerance: 100 # 原 50",
+            "    timeout: 1500 # 原 600",
+            "    lazy: true    # 原缺失",
+        ),
+        True,
+    ),
+    (
+        "AIProxy 组：探测降频 350→1800、补 timeout/lazy",
+        L(
+            "    interval: 350",
+            "    tolerance: 50",
+            "    ",
+        ),
+        L(
+            "    interval: 1800 # 原 350",
+            "    tolerance: 100 # 原 50",
+            "    timeout: 1500",
+            "    lazy: true    # 原缺失",
+            "    ",
+        ),
+        True,
+    ),
+    (
+        "FANUS 组：探测降频 450→1800、补 timeout/lazy",
+        L(
+            "    interval: 450",
+            "    tolerance: 50",
+        ),
+        L(
+            "    interval: 1800 # 原 450",
+            "    tolerance: 100 # 原 50",
+            "    timeout: 1500",
+            "    lazy: true    # 原缺失",
+        ),
+        True,
+    ),
 ]
 
 
