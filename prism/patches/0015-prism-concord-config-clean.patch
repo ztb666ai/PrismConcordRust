@@ -1,0 +1,18 @@
+diff --git a/root/usr/libexec/prism/prism-ctl b/root/usr/libexec/prism/prism-ctl
+index ef44172..de319bd 100644
+--- a/root/usr/libexec/prism/prism-ctl
++++ b/root/usr/libexec/prism/prism-ctl
+@@ -2126,7 +2126,12 @@ geodata-mode: ${EFF_GEODATA_MODE}
+ geodata-loader: memconservative
+ external-controller: 0.0.0.0:${CFG_CTRL_PORT}
+ external-ui: ui
+-external-ui-url: "$(escape_yaml_dq "$ui_url")"
++EOF
++	# concord 不认 external-ui-url（启动时报 WARNING 并忽略），面板由 prism 自己维护。
++	if [ "$CFG_CORE_TYPE" != "concord" ]; then
++		printf 'external-ui-url: "%s"\n' "$(escape_yaml_dq "$ui_url")" >> "$out"
++	fi
++	cat >> "$out" <<EOF
+ external-controller-cors:
+   allow-origins:
+     - "*"
