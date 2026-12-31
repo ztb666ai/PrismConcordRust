@@ -1,0 +1,36 @@
+diff --git a/htdocs/luci-static/resources/prism/api.js b/htdocs/luci-static/resources/prism/api.js
+index 8fad190..54bae9f 100644
+--- a/htdocs/luci-static/resources/prism/api.js
++++ b/htdocs/luci-static/resources/prism/api.js
+@@ -195,10 +195,17 @@ function badge(tone, text) {
+ 	}, text);
+ }
+ 
+-function buildDashboardUrl(ctrlPort, ctrlSecret) {
++function buildDashboardUrl(ctrlPort, ctrlSecret, coreType) {
+ 	var host = window.location.hostname || '192.168.1.1';
+ 	var hostPart = (host.indexOf(':') !== -1 && host.charAt(0) !== '[') ? ('[' + host + ']') : host;
+ 	var port = String(ctrlPort || '9090');
++	// Concord：prism-run 每次启动都会重写 <concord home>/ui/config.js，把默认后端
++	// 设成“当前访问主机的 hostname + ctrl_port”，面板不需要查询参数就能自动连接。
++	// 无密钥时直接给 /ui/：查询串只在首次自动登录用，一旦浏览器缓存过这个 URL
++	// 的旧响应（例如面板目录替换瞬间的目录列表），会一直重放旧页面，只能手工改
++	// 地址绕过；/ui/ 同时也是用户书签/手工输入的地址，更不容易命中坏缓存。
++	if (coreType === 'concord' && !ctrlSecret)
++		return 'http://' + hostPart + ':' + port + '/ui/';
+ 	var query = '?hostname=' + encodeURIComponent(host) + '&port=' + encodeURIComponent(port) +
+ 		(ctrlSecret ? ('&secret=' + encodeURIComponent(ctrlSecret)) : '');
+ 	return 'http://' + hostPart + ':' + port + '/ui/' + query;
+diff --git a/htdocs/luci-static/resources/view/prism/service.js b/htdocs/luci-static/resources/view/prism/service.js
+index 6d8b270..d12cc92 100644
+--- a/htdocs/luci-static/resources/view/prism/service.js
++++ b/htdocs/luci-static/resources/view/prism/service.js
+@@ -506,7 +506,7 @@ return view.extend({
+ 
+ 			var dashLink = E('a', {
+ 				'class': 'btn cbi-button cbi-button-action',
+-				'href': api.buildDashboardUrl(ctrlPort, ctrlSecret),
++				'href': api.buildDashboardUrl(ctrlPort, ctrlSecret, coreType),
+ 				'target': '_blank',
+ 				'rel': 'noreferrer',
+ 				'click': function(ev) {

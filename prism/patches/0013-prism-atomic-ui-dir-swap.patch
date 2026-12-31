@@ -1,0 +1,84 @@
+diff --git a/root/usr/libexec/prism/prism-ctl b/root/usr/libexec/prism/prism-ctl
+index da2124f..ef44172 100644
+--- a/root/usr/libexec/prism/prism-ctl
++++ b/root/usr/libexec/prism/prism-ctl
+@@ -5674,14 +5674,26 @@ extract_ui_archive() {
+ 	fi
+ 
+ 	strip_ui_fonts "$src_dir"
+-	rm -rf "$dst_ui"
+-	mkdir -p "$dst_ui"
+-	cp -r "$src_dir"/. "$dst_ui/" || {
+-		rm -rf "$tmp_dir"
++	# 先复制到同一文件系统上的临时目录，再整体换入：
++	# mihomo 通过 $RUNTIME_DIR/ui 软链直接读 $dst_ui，原地 rm -rf + cp 期间
++	# 访问面板会拿到半拷贝目录的列表页（只剩 config.js），并被浏览器缓存。
++	local new_ui="${dst_ui}.new.$$" old_ui="${dst_ui}.old.$$"
++	rm -rf "$new_ui" "$old_ui"
++	mkdir -p "$new_ui"
++	if ! cp -r "$src_dir"/. "$new_ui"/; then
++		rm -rf "$tmp_dir" "$new_ui"
+ 		UI_EXTRACT_ERR="failed to copy extracted UI files"
+ 		return 1
+-	}
+-	rm -rf "$tmp_dir"
++	fi
++	[ -e "$dst_ui" ] && mv "$dst_ui" "$old_ui" 2>/dev/null
++	if ! mv "$new_ui" "$dst_ui" 2>/dev/null; then
++		rm -rf "$new_ui"
++		[ -e "$old_ui" ] && mv "$old_ui" "$dst_ui" 2>/dev/null
++		rm -rf "$tmp_dir"
++		UI_EXTRACT_ERR="failed to install extracted UI files"
++		return 1
++	fi
++	rm -rf "$old_ui" "$tmp_dir"
+ 	return 0
+ }
+ 
+diff --git a/root/usr/libexec/prism/prism-run b/root/usr/libexec/prism/prism-run
+index 887462c..7fa1d90 100644
+--- a/root/usr/libexec/prism/prism-run
++++ b/root/usr/libexec/prism/prism-run
+@@ -37,16 +37,32 @@ elif [ "$CORE_TYPE" = "concord" ]; then
+ 	if [ -d "$CONCORD_UI" ]; then
+ 		# concord 的 external-ui 校验会拒绝符号链接（path crosses a symlink: ui），
+ 		# 必须放真实目录；面板只有几 MB，放 tmpfs 可以接受。
+-		rm -rf "$CONCORD_HOME/ui"
+-		cp -a "$CONCORD_UI" "$CONCORD_HOME/ui"
+-		# 面板（metacubexd）默认后端是 127.0.0.1，从别的机器打开会连不上；
+-		# 这里改成跟随当前访问地址，用户不必手工填路由器 IP。
+-		CTRL_PORT="$(uci -q get prism.config.ctrl_port 2>/dev/null || echo 9090)"
+-		printf '%s\n' \
+-			"window.__METACUBEXD_CONFIG__ = {" \
+-			"  defaultBackendURL: window.location.protocol + '//' + window.location.hostname + ':${CTRL_PORT}'," \
+-			"  githubToken: ''," \
+-			"}" > "$CONCORD_HOME/ui/config.js"
++		# 先完整复制到临时目录、在临时目录里写好 config.js，再整体换入：
++		# 直接 rm -rf + cp -a 的窗口里如果旧内核还在服务（重启/升级瞬间），
++		# 请求会撞上半拷贝的目录，拿到只剩 config.js 的目录列表；响应没有
++		# Cache-Control，浏览器还会按 Last-Modified 把它缓存数小时。
++		UI_NEW="$CONCORD_HOME/.ui.new.$$"
++		UI_OLD="$CONCORD_HOME/.ui.old.$$"
++		rm -rf "$UI_NEW" "$UI_OLD"
++		if mkdir -p "$UI_NEW" && cp -a "$CONCORD_UI"/. "$UI_NEW"/ 2>/dev/null; then
++			# 面板（metacubexd）默认后端是 127.0.0.1，从别的机器打开会连不上；
++			# 这里改成跟随当前访问地址，用户不必手工填路由器 IP。
++			CTRL_PORT="$(uci -q get prism.config.ctrl_port 2>/dev/null || echo 9090)"
++			printf '%s\n' \
++				"window.__METACUBEXD_CONFIG__ = {" \
++				"  defaultBackendURL: window.location.protocol + '//' + window.location.hostname + ':${CTRL_PORT}'," \
++				"  githubToken: ''," \
++				"}" > "$UI_NEW/config.js"
++			[ -e "$CONCORD_HOME/ui" ] && mv "$CONCORD_HOME/ui" "$UI_OLD" 2>/dev/null
++			if mv "$UI_NEW" "$CONCORD_HOME/ui" 2>/dev/null; then
++				rm -rf "$UI_OLD"
++			else
++				rm -rf "$UI_NEW"
++				[ -e "$UI_OLD" ] && mv "$UI_OLD" "$CONCORD_HOME/ui" 2>/dev/null
++			fi
++		else
++			rm -rf "$UI_NEW"
++		fi
+ 	fi
+ 	# 生成的配置里 rule-providers 用 "./xxx.mrs" 相对路径，concord 以 home 为基准解析；
+ 	# 与 external-ui 一样，它不接受指向 home 外的符号链接，所以复制真实文件。

@@ -246,7 +246,7 @@ jobs:
           test -f out/tree/etc/prism/ui/index.html || { echo "ERROR: 面板未进入安装树"; exit 1; }
           du -sh out/tree/etc/prism/ui
 
-          VER="2.0.0-r41"
+          VER="2.0.0-r42"
           printf '%s\n' "${VER} (core ${CONCORD_NAME:-unknown})" \
             > out/tree/usr/libexec/prism/version
 
@@ -324,13 +324,20 @@ jobs:
           tag_name: ${{ inputs.release_tag }}
           name: ${{ inputs.release_tag }}
           body: |
-            luci-app-prism（concord 版）安装包 r41
+            luci-app-prism（concord 版）安装包 r42
 
             **方式一（推荐）**
-            `apk add --allow-untrusted luci-app-prism-2.0.0-r41.apk`
+            `apk add --allow-untrusted luci-app-prism-2.0.0-r42.apk`
 
             **方式二**
             `tar xzf luci-app-prism-full.tar.gz -C /` 然后 `/etc/init.d/prism restart`
+
+            ## r42 修复（核心仍为 `prism-v0.1.3`，未重新构建）
+            - **修复“打开控制面板”进入 `config.js` 空白页**：原因是面板目录被原地 `rm -rf` + `cp` 替换时，旧内核仍可能在服务，请求撞上半拷贝目录拿到只有 `config.js` 的目录列表页，浏览器又按 `Last-Modified` 把它缓存了数小时。现在
+              - `prism-run` / `prism-ctl` 改为“先复制到临时目录、写好 `config.js`，再原子换入”面板目录，不再暴露半拷贝状态（补丁 0013）
+              - luci「打开控制面板」在 Concord 且未设访问密钥时直接打开 `http://<路由器>:<端口>/ui/`（后端由 `config.js` 注入，不再依赖查询串，避开浏览器里已缓存的坏 URL）；设了密钥仍带 `?hostname&port&secret` 自动登录（补丁 0014）
+            - 升级后记得执行 `/etc/init.d/prism restart`（apk upgrade 路径不跑 post-install），确保新脚本与核心生效
+            - 兼容性、硬件开关与此前一致；无新增运行库依赖
 
             ## r41 变更（核心 `prism-v0.1.3`，基于 concord `df29cc11`）
             - **重新构建核心**：`prism-v0.1.3`（`concord-linux-arm64.gz`，22,149,909 B，sha256 `dc5ffb5d…9872`，解压 44,470,168 B）随包内置到 `/etc/prism/core/concord`（静态 musl + jemalloc，4 KiB 页）

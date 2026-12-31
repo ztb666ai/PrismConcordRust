@@ -3,6 +3,18 @@
 本项目（Prism / Concord，仅面向 OpenWrt / ZWRT aarch64-musl）安装包与内置 concord 核心的变更记录。
 安装包版本形如 `v2.0.0-rNN-concord`（包内文件 `luci-app-prism-2.0.0-rNN.apk`），内置核心由 `ztb666ai/concord` 的 `prism-vX.Y.Z` Release 提供。
 
+## v2.0.0-r42-concord — 2026-12-31
+
+内置核心：仍为 `ztb666ai/concord prism-v0.1.3`（未重新构建，commit `df29cc11`）。
+
+### 安装包（prism）
+
+- **修复“打开控制面板”进入 `config.js` 空白页**：
+  - 原因：点击按钮打开 `/ui/?hostname=…&port=…` 时，concord 的 `/var/run/prism/concord/ui` 面板目录曾处于被替换中的半拷贝状态（只剩 `config.js`），`file_server` 回退到目录列表页（115 B，`<a href="config.js">`）；响应没有 `Cache-Control`，浏览器按 `Last-Modified` 做了启发式缓存，后续点击一直重放这个坏页面，而手工改到 `/ui/` 是另一个缓存键所以能进面板。
+  - `prism-run`（concord 分支）与 `prism-ctl`（`extract_ui_archive`）改为“先复制到临时目录、写好 `config.js`，再原子换入”面板目录，不再暴露半拷贝目录（补丁 0013）。
+  - `api.js` 的 `buildDashboardUrl`：Concord 且未设置 `ctrl_secret` 时直接返回 `http://<host>:<port>/ui/`（面板后端由 `prism-run` 写入的 `config.js` 提供），避开查询串 URL 上已缓存的旧响应；设置密钥时仍带 `?hostname&port&secret` 以自动登录（补丁 0014）。
+- 升包后需 `/etc/init.d/prism restart`（apk upgrade 路径不执行 post-install）。
+
 ## v2.0.0-r41-concord — 2026-12-31
 
 内置核心：`ztb666ai/concord prism-v0.1.3`（commit `df29cc11`；`concord-linux-arm64.gz` 22,149,909 B，sha256 `dc5ffb5da3c9372373fc709e5575bc9a00219743a4954344a7de3e3704a39872`，解压 44,470,168 B；静态 musl + jemalloc，4 KiB 页）。

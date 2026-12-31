@@ -3,7 +3,7 @@
 ## 基线
 
 - 上游：`fxfall/ZWRT` 分支 `master`，目录 `package/fxfall/luci-app-prism`
-- 包版本：`Makefile` 里 `PKG_VERSION:=2.0.0`、`PKG_RELEASE:=28`（2026-12-31 重新对齐：0001..0012 在 r28 上顺序 `git apply` 全通过）
+- 包版本：`Makefile` 里 `PKG_VERSION:=2.0.0`、`PKG_RELEASE:=28`（2026-12-31 重新对齐：0001..0014 在 r28 上顺序 `git apply` 全通过）
 - 生成方式：在基线副本上逐处修改后 `git diff` 产出，已用 `git apply --check` 与 `dash -n` 双重校验
 
 上游改版后 `PKG_RELEASE` 若变化，本组补丁需要重新基线（尤其 `prism-ctl` 的上下文行）。
@@ -42,6 +42,8 @@ git apply /path/to/0001-*.patch   # 逐个应用，顺序即 series 顺序
 | 0010 | `src/prism-mem.c` | 兼容 ZX279132 独立 nnp 驱动的 TUN V2 ioctl magic `'V'`：上游 r28 已把 `/dev/nnp` 作为首选节点但只发 magic `'N'`，这里在 `ENOTTY` 时自动换 `'V'` 重试并记住结果 |
 | 0011 | `root/etc/config/prism`、`init.d/prism` | `concord_github_repo` 默认指向 `ztb666ai/concord`（诊断页可直接下载自建核心）；concord 启动时放宽 `nf_conntrack_udp_timeout` 30→120s、`_stream` 120→300s；新增 uci list `concord_env` 透传为进程环境变量（调 jemalloc/rayon） |
 | 0012 | `prism-ctl`、`prism-run`、`config` | 恢复 concord 配置校验：`concord -t -c <file>` 在 0.1.1 上可用（输出 `{"warnings":[]}` / `{"error":...}`），之前误判为「没有 -t」；版本探测改用 `--version`（输出 `0.1.1`）；`verify_and_stage_core_elf` 增加 concord 与其他内核的互装检测；新增 `concord_memory_limit`（MiB）经 `run --memory-limit` 打开内核内存看门狗 |
+| 0013 | `prism-run`、`prism-ctl` | 面板目录改成原子替换：先完整复制到同文件系统临时目录并写好 `config.js`，再 `mv` 换入（失败自动回滚）；避免原地 `rm -rf`+`cp` 期间旧内核仍服务而返回只剩 `config.js` 的目录列表页（会被浏览器缓存） |
+| 0014 | `prism/api.js`、`view/prism/service.js` | 「打开控制面板」在 Concord 且无访问密钥时直接打开 `http://<host>:<port>/ui/`（后端由 `config.js` 注入，不依赖查询串，避开已缓存的坏 URL）；有密钥时保留 `?hostname&port&secret` 自动登录 |
 
 ## 关键设计点
 
