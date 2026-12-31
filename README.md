@@ -96,19 +96,22 @@ profile 侧的保守优化可复用 `prism/scripts/optimize-profile.py <in.yaml>
       内置静态 concord（42.3 MiB）与面板，无运行库依赖
 - [x] 安装树完整：`prism-mem` 已交叉编译并部署（CI 必须在 .config 里选中包，否则 compile 静默跳过）
 - [x] 稳定性基线：12 分钟采样 RSS 42 MB ±1 MB、线程 3、系统可用内存稳定，无泄漏迹象
-- [x] 硬件加速利用评估：Prism 层（nft 旁路 + NPU TUN V2）对 Concord 已生效；**代理隧道加密仍未接 SEC/kTLS**
-      （详见 `docs/硬件加速利用评估.md`，设备侧可用 `prism/scripts/accel-report.sh` 体检）
+- [x] 硬件加速利用评估：Prism 层（nft 旁路 + NPU TUN V2）+ fork 核心的 P0 QUIC→SEC、P1 kTLS、P3 动态直连已接入；
+      `r40` 真机确认 `/dev/zx279133-sec` 打开、MASQUE 流量走 SEC 硬件（详见 `docs/硬件加速利用评估.md` §7）
 - [x] `sec/` crate：UAPI/ioctl/arena mmap/`SUBMIT_BATCH`/AEAD 门面/QUIC packet AEAD 与头部保护/`secprobe`，
       `sec-ci` 通过（host test + aarch64-musl check + secprobe artifact）
 - [x] M3 接入 Concord（fork `ztb666ai/concord`，已进 `main`）：P0 QUIC 载荷 → SEC（`70f4563`）、
       P3 dynamic DIRECT 写 nft 集合（`70f4563`）、P1 kTLS（`feabc12`，`CONCORD_KTLS=1` 开启）、
-      环境开关对齐 prism（`e3a2bb7`）；Linux CI 检查通过（Android/Windows/Test 为基线遗留失败，详见 `docs/硬件加速利用评估.md` §7）
-- [ ] M3 真机验收：新核心上 `/proc/<pid>/fd` 出现 `zx279133-sec`、`/proc/net/tls_stat` 增长、
-      `nft list set inet prism dynamic_direct_v4` 元素增长、`PRISM_NO_HW_SEC=1` / `CONCORD_KTLS` A/B 有差异
+      环境开关对齐 prism（`e3a2bb7`）；`0011-concord-tuning.patch` 令 UCI `ktls_tx` 联动 `CONCORD_KTLS`（`40f92f9`）；
+      Linux CI 检查通过（Android/Windows/Test 为基线遗留失败，详见 `docs/硬件加速利用评估.md` §7）
+- [x] M3 真机验收（部分）：`luci-app-prism-2.0.0-r40.apk` 已装机，API `/version=v0.1.2`，
+      `/proc/<pid>/fd` 出现 `/dev/zx279133-sec`，3 次 MASQUE 延迟测试使 SEC `pd1_hw_fifo` +131 ops / +91,903 B（0 新增错误），
+      `CONCORD_KTLS=1` 下 `/proc/net/tls_stat` 的 `TlsTxSw`/`TlsRxSw` 增长（18）；
+      [ ] 待补：`dynamic_direct_v4` 元素增长与 `PRISM_NO_HW_SEC=1` / kTLS 开关的吞吐 A/B
 
 ## 非目标
 
 - 不 fork ZWRT 主仓库（走 overlay / 补丁方式接入其构建）。
 - 不改 prism 的数据面逻辑（nft / TPROXY / NPU 保持原样）。
-- 发布包内置的仍以官方核心为准：fork 的 SEC/kTLS/P3 改动需真机验收后再切到 `build-prism` 产物
-  （开关：`CONCORD_KTLS=1` 开 kTLS、`CONCORD_DYNAMIC_DIRECT=0` 关 P3、`PRISM_NO_HW_SEC=1` 全关；路线见 `docs/硬件加速利用评估.md` §7）。
+- `r40` 起发布包已内置 fork 核心 `ztb666ai/concord prism-v0.1.2`；UCI `ktls_tx` 即为总开关（concord 核自动注入 `CONCORD_KTLS=1`），
+  也可用 `list concord_env` 覆盖；`CONCORD_DYNAMIC_DIRECT=0` 关 P3、`PRISM_NO_HW_SEC=1` 全关（路线见 `docs/硬件加速利用评估.md` §7）。
