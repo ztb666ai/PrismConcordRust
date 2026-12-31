@@ -94,8 +94,8 @@ profile 侧的保守优化可复用 `prism/scripts/optimize-profile.py <in.yaml>
 - [x] M1 上机验证：`core_type=concord`、`running=true`、`tun_up=true`、`api=200`，代理实测出口日本东京
 - [x] M2 面板：metacubexd 8.2 MB 装入 `/etc/prism/ui`，`/ui/` 返回 200
 - [x] CI 出包：`build-apk.yml` 约 90 秒完成（zig cc 交叉编译 + apk mkpkg + 空 rootfs 自检），
-      最新产物 `luci-app-prism-2.0.0-r42.apk`（24.6 MB）/ `luci-app-prism-full.tar.gz`（24.7 MB），
-      内置静态 concord `prism-v0.1.3`（42.4 MiB）与面板，无运行库依赖；见 Release `v2.0.0-r42-concord` 与 `CHANGELOG.md`
+      最新产物 `luci-app-prism-2.0.0-r43.apk`（24.6 MB）/ `luci-app-prism-full.tar.gz`（24.7 MB），
+      内置静态 concord `prism-v0.1.4`（42.4 MiB）与面板，无运行库依赖；见 Release `v2.0.0-r43-concord` 与 `CHANGELOG.md`
 - [x] 安装树完整：`prism-mem` 已交叉编译并部署（CI 必须在 .config 里选中包，否则 compile 静默跳过）
 - [x] 稳定性基线：12 分钟采样 RSS 42 MB ±1 MB、线程 3、系统可用内存稳定，无泄漏迹象
 - [x] 硬件加速利用评估：Prism 层（nft 旁路 + NPU TUN V2）+ fork 核心的 P0 QUIC→SEC、P1 kTLS、P3 动态直连已接入；
@@ -116,10 +116,14 @@ profile 侧的保守优化可复用 `prism/scripts/optimize-profile.py <in.yaml>
       Concord 无密钥时直接打开 `/ui/`），发布 `v2.0.0-r42-concord`（`luci-app-prism-2.0.0-r42.apk`）；真机已升 r42，
       `prism-run`/`concord` 重启后运行 `Concord 0.1.3`（`/proc/<pid>/exe` 未删除），`/ui/` 与 `/ui/?hostname=…` 均返回 200 index.html
       [ ] 待补：P4 套件、HP 硬件计数、kTLS 大文件压测的真机复测数据
+- [x] r43 修复并已装机：核心重新构建为 `prism-v0.1.4`（`concord @ 560c84a9`），修复 DIRECT 动态直连学习不生效
+      （direct offload worker 启动探测 `inet prism` 表失败即退出，学习全部丢失；改为每批懒探测、add 失败重探），
+      真机验证 `dynamic_direct_v4/v6` 能学到直连域名 IP；补丁 0015 不再给 concord 写 `external-ui-url`；
+      发布 `v2.0.0-r43-concord`（`luci-app-prism-2.0.0-r43.apk`）
 
 ## 非目标
 
 - 不 fork ZWRT 主仓库（走 overlay / 补丁方式接入其构建）。
 - 不改 prism 的数据面逻辑（nft / TPROXY / NPU 保持原样）。
-- `r41` 起发布包已内置 fork 核心 `ztb666ai/concord prism-v0.1.3`（`r40` 为 `prism-v0.1.2`；`r42` 仅修面板按钮/目录替换，核心不变）；UCI `ktls_tx` 即为总开关（concord 核自动注入 `CONCORD_KTLS=1`），
+- `r41` 起发布包已内置 fork 核心 `ztb666ai/concord prism-v0.1.3`（`r40` 为 `prism-v0.1.2`；`r42` 仅修面板按钮/目录替换；`r43` 升核心 `prism-v0.1.4` 修 DIRECT 动态直连学习）；UCI `ktls_tx` 即为总开关（concord 核自动注入 `CONCORD_KTLS=1`），
   也可用 `list concord_env` 覆盖；`CONCORD_DYNAMIC_DIRECT=0` 关 P3、`PRISM_NO_HW_SEC=1` 全关（路线见 `docs/硬件加速利用评估.md` §7）。

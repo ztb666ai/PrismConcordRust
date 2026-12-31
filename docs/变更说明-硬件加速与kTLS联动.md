@@ -110,7 +110,7 @@
 - **P1 kTLS 实证**：`CONCORD_KTLS=1` 下 `/proc/net/tls_stat` 的 `TlsTxSw`/`TlsRxSw` 由 0 → 35，`TlsDecryptError=0`，`TlsTxDevice=0`（内核软件 kTLS，尚未启用设备卸载）
 - **联动闭环**：装机新 APK 并删除手工 `concord_env` 后，仅靠 `ktls_tx=1` 即自动获得 `CONCORD_KTLS=1`
 - **稳定性**：核心 State S、CPU 0%、VmRSS 约 31 MiB、5 线程；TUN / FW4 / NPU ZFP4 TUN v2 均正常
-- r41（内置 `prism-v0.1.3`，含 P4/kTLS 整记录写/HP 硬件化/上游同步）已发布 `v2.0.0-r41-concord`；r42（`v2.0.0-r42-concord`，核心不变）修复「打开控制面板」空白页并已装机重启，真机运行 `Concord 0.1.3`；以上硬件真机数据仍来自 r40 / `prism-v0.1.2`，r42 上的 P4/HP/kTLS 复测待做
+- r41（内置 `prism-v0.1.3`，含 P4/kTLS 整记录写/HP 硬件化/上游同步）已发布 `v2.0.0-r41-concord`；r42（`v2.0.0-r42-concord`，核心不变）修复「打开控制面板」空白页并已装机重启，真机运行 `Concord 0.1.3`；以上硬件真机数据仍来自 r40 / `prism-v0.1.2`；r43（核心 `prism-v0.1.4`）修复 DIRECT 动态直连学习（P3），真机已验证 `dynamic_direct_v4/v6` 生效；P4/HP/kTLS 吞吐复测待做
 
 ---
 
