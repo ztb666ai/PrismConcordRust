@@ -51,9 +51,25 @@ jobs:
           set -eu
           BASE=https://downloads.openwrt.org/snapshots/targets/armsr/armv8
           if [ ! -s /tmp/sdk.tar.zst ]; then
-            FILE=$(curl -fsSL "$BASE/" | grep -oE 'openwrt-sdk-[^"]+Linux-x86_64\.tar\.zst' | head -1)
+            # 目录列表同样会断流，带重试抓一次
+            FILE=$(curl -fsSL --http1.1 --retry 5 --retry-delay 5 --retry-all-errors "$BASE/" \
+                   | grep -oE 'openwrt-sdk-[^"]+Linux-x86_64\.tar\.zst' | head -1)
+            [ -n "$FILE" ] || { echo "ERROR: 目录列表里找不到 SDK 文件名"; exit 1; }
             echo "SDK: $FILE"
-            curl -fsSL -o /tmp/sdk.tar.zst "$BASE/$FILE"
+            # downloads.openwrt.org 经常在 HTTP/2 传输中途断流（curl 92 PROTOCOL_ERROR），
+            # 必须 --http1.1 + 重试；下载完再用 zstd -t 确认不是半截文件。
+            ok=0
+            for attempt in 1 2 3 4; do
+              if curl -fsSL --http1.1 --retry 5 --retry-delay 5 --retry-all-errors \
+                   --connect-timeout 20 --max-time 900 \
+                   -o /tmp/sdk.tar.zst "$BASE/$FILE" && zstd -t /tmp/sdk.tar.zst >/dev/null 2>&1; then
+                ok=1
+                break
+              fi
+              echo "SDK 下载失败（第 $attempt 次），5 秒后重试"
+              sleep 5
+            done
+            [ "$ok" = "1" ] || { echo "ERROR: SDK 下载 4 次均失败"; exit 1; }
           else
             echo "SDK 命中缓存"
           fi

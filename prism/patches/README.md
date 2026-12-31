@@ -39,6 +39,7 @@ git apply /path/to/0001-*.patch   # 逐个应用，顺序即 series 顺序
 | 0008 | `root/etc/config/prism`、`view/prism/service.js` | 默认转发引擎改为 Concord；核心日志级别默认「仅错误」 |
 | 0009 | `prism-ctl`、`luci.prism`、`view/prism/diag.js` | 面板更新改为后台任务 + 状态轮询，避免同步 RPC 超时 |
 | 0010 | `src/prism-mem.c` | 兼容 ZX279132 独立 nnp 驱动的 TUN V2 ioctl magic `'V'`：上游 r28 已把 `/dev/nnp` 作为首选节点但只发 magic `'N'`，这里在 `ENOTTY` 时自动换 `'V'` 重试并记住结果 |
+| 0011 | `root/etc/config/prism`、`init.d/prism` | `concord_github_repo` 默认指向 `ztb666ai/concord`（诊断页可直接下载自建核心）；concord 启动时放宽 `nf_conntrack_udp_timeout` 30→120s、`_stream` 120→300s；新增 uci list `concord_env` 透传为进程环境变量（调 jemalloc/rayon） |
 
 ## 关键设计点
 
