@@ -1,0 +1,103 @@
+# 变更说明：Prism / Concord 硬件加速（SEC + kTLS + 动态直连）
+
+> 日期：2026-12-31
+> 涉及仓库：`ztb666ai/concord`、`ztb666ai/PrismConcordRust`
+> 目标设备：ZWRT 25.12-SNAPSHOT-261231-0833 / `zte/zx279132`（aarch64，398 MiB，内核 7.3.10，`/dev/zx279133-sec`）
+> 约束：直接 commit 到 main（不走 PR）；构建/测试只在 GitHub Actions；**未修改任何 YAML / 订阅文件**
+
+---
+
+## 总览：P0 / P1 / P3 路径与仓库改动
+
+| 路径 | 命中流量 / 节点类型 | 加速机制 | `ztb666ai/concord` 改动 | `ztb666ai/PrismConcordRust` 改动 | 开关与真机证据 |
+|---|---|---|---|---|---|
+| **P0** QUIC→SEC | 114 个 MASQUE，及 tuic / doq / doh3 / shadowquic | `concord_tls::provider()` 替换 TLS1.3 QUIC `Algorithm` 为 `SecPacketKey`，QUIC 载荷 AES-GCM 经 `/dev/zx279133-sec` `IOC_SUBMIT_BATCH`（256 会话槽，硬件优先、软件兜底；HP 仍由 aws-lc 做） | 新增 `crates/sec`（`uapi`/`device`/`aead`/`quic`/`ktls`）；改 `tls/src/sec_quic.rs`、`tls/src/policy.rs`、`proxy/src/shadowquic/jls.rs`（`70f4563`、`7923169`、`8d1361b` 等） | `core/upstream.lock` 升级到 `prism-v0.1.2`（`d73e04a`），`build-apk.yml` 缓存键同步；r40 内置该核心 | `PRISM_NO_HW_SEC=1` 全关；进程 fd 指向 `/dev/zx279133-sec`；3 次 MASQUE 延迟测试使 SEC `pd1_hw_fifo enq +131 / +91,903 B`、`active_sess=51/256`、`sw=0/0` |
+| **P1** TCP TLS→kTLS | 6 个 HTTP，及 Vless / Trojan 等 TCP+TLS（AES-GCM 套件） | `RecordStream::new` 尝试 `SOL_TLS` `setsockopt`（`TCP_ULP="tls"`、`TLS_TX/RX`、AES-GCM 128/256），成功后写 5 字节头+明文 / 直读明文；失败回退用户态记录层 | 新增 `tls/src/ktls.rs`；改 `record/{keys,mod,send,recv}.rs`、`ciphers.rs`（`feabc12`、`e3a2bb7`、`eba5518`） | `prism/patches/0011-concord-tuning.patch` 令 UCI `ktls_tx=1` 在 `core_type=concord` 时自动注入 `CONCORD_KTLS=1`（`40f92f9`）；文档 `1836bf1`/`e18bfab` | UCI `ktls_tx`（总开关）、`list concord_env` 可覆盖、`PRISM_NO_KTLS`；删掉手工 `concord_env` 后仍自动生效，`TlsTxSw/TlsRxSw` 0→35，`TlsDecryptError=0`，`TlsTxDevice=0`（软件 kTLS） |
+| **P3** DIRECT→nft | DIRECT 出站的公网非 CN 流量 | 直连 `connect` 成功后单 worker 批量 `nft -f -` 写 `inet prism dynamic_direct_v4/v6`（LRU 4096、1800s 超时、每批 64），后续流量首跳绕过 TUN | `proxy/src/direct.rs` 调 `note(peer.ip())`；新增 `proxy/src/direct_offload.rs`（`70f4563`、`64fa79c` 过滤 link-local/ULA/IPv4-mapped 私网） | 复用 Prism 已有 `inet prism` 表与动态集合，无需新补丁 | `CONCORD_DYNAMIC_DIRECT=0` 或 `PRISM_NO_DIRECT_OFFLOAD=1` 关闭（亦随 `npu_offload=0`）；集合已建立，元素增长待补验 |
+| **共性** 开关 / 构建 / 验收 | 全路径 | `sec_offload=0` 或 `npu_offload=0` 自动置 `PRISM_NO_HW_SEC=1` 并把 `ktls_tx` 归零；无 SEC 设备自动软件兜底 | `ci.yaml` 新增独立 `Run hardware acceleration tests`；fmt/clippy/doc/layers/fuzz 与硬件单测全绿（HEAD `0bdd63e`） | `README.md`、`docs/硬件加速利用评估.md` §7/§8、`ADR-0001` §9；`build-apk` run `52941466606` / `52946880132` 成功 | 所有改动直接 commit 到 main、未改 YAML/订阅；设备 `/tmp/concord.r39.bak` 可回滚；SEC `err` 计数缓增（9→16）待长时观察 |
+
+---
+
+## 一、背景与范围
+
+订阅节点类型统计：**114 个 MASQUE、6 个 HTTP**。按"只参考 YAML 节点类型"的要求，优先落地 P0/P1/P3，并让 Prism 侧 UCI 开关与 Concord 侧环境开关完全对齐：
+
+| 编号 | 路径 | 对应节点 | 实现 |
+|---|---|---|---|
+| **P0** | QUIC 载荷 AES-GCM → ZX279133 SEC | 114 个 MASQUE（及 tuic / doq / doh3 / shadowquic） | `concord_tls::provider()` 替换 TLS1.3 QUIC `Algorithm` 为 `SecPacketKey` |
+| **P1** | TCP TLS 记录层 → 内核 kTLS | 6 个 HTTP（及 Vless / Trojan 等 TCP+TLS） | rustls `RecordStream` 尝试 `SOL_TLS` `setsockopt`，成功则内核加解密 |
+| **P3** | DIRECT 出站 IP → Prism nft 动态集合 | 直连规则 | 直连 `connect` 成功后写 `inet prism dynamic_direct_v4/v6`，首跳绕过 TUN |
+
+---
+
+## 二、仓库改动清单
+
+### 2.1 `ztb666ai/concord`（HEAD `0bdd63e`）
+
+新增 `crates/sec/`（`concord-sec` crate，纳入 workspace）：
+- `src/uapi.rs`、`src/device.rs`：从 `PrismConcordRust/sec/src/` 迁入 SEC UAPI、arena mmap 与 `IOC_SUBMIT_BATCH`（`INIT_ARENA`、`ZxOp`、`AAD_OFF=0`、`DATA_OFF=64`、`MIN_HW_BYTES=128`、256 会话槽）
+- `src/aead.rs`：`SoftAead` / `SecAead` / `AeadCipher`，硬件优先、无设备自动软件兜底，`Drop` 释放会话
+- `src/quic.rs`：`nonce_for()` 与 `PacketCipher`（TLS1.3 nonce = 静态 IV XOR seq）
+- `src/ktls.rs`：`TrafficKey`、`crypto_info()`、`enable()`（`SOL_TLS=282`、`TCP_ULP=31`、`TLS_TX=1/TLS_RX=2`、`TLS_CIPHER_AES_GCM_128/256`）
+
+改造现有 crate：
+- `crates/tls/src/sec_quic.rs`：`wrap_provider()` 仅替换 AES-GCM TLS1.3 suite 的 `quic::Algorithm`，`packet_key()` 在 `concord_sec::available()` 时返回 `SecPacketKey`
+- `crates/tls/src/policy.rs`：`provider()` 统一经 `wrap_provider(rustls_aws_lc::default_provider())`
+- `crates/tls/src/ktls.rs` 与 `crates/tls/src/record/{keys,mod,send,recv}.rs`、`src/ciphers.rs`：`Material` 从 `ExtractedSecrets` 取 AES-GCM 密钥与序号；`RecordStream::new` 尝试 `enable_ktls`，成功后写 5 字节头+明文 / 直读明文，失败回退用户态
+- `crates/proxy/src/direct.rs` + `src/direct_offload.rs`：直连成功后 `note(peer.ip())`，单 worker 批量 `nft -f -` 写 `add element inet prism {dynamic_direct_v4|_v6} { <ip> timeout 1800s }`；LRU 4096、25 min 去重续期、每批 64；仅公网单播非 CN 保留地址入集合
+- `crates/proxy/src/shadowquic/jls.rs`：改用 `(*concord_tls::provider()).clone()`
+- `.github/workflows/ci.yaml`：新增独立 `Run hardware acceleration tests`（`cargo test --locked -p concord-sec -p concord-tls -p concord-proxy`）
+
+关键提交：
+`70f4563`（P0 + P3）、`feabc12`（P1）、`e3a2bb7`（开关对齐）、`7923169` / `4584849` / `eba5518` / `9cd8a12` / `ecd9c3d` / `8d1361b` / `00e714d` / `5e6daa0` / `6f3b254` / `64fa79c` / `0bdd63e`（fmt/clippy/doc/layers/fuzz/lock/单测修复）。
+
+### 2.2 `ztb666ai/PrismConcordRust`（HEAD `e18bfab`）
+
+| 提交 | 内容 |
+|---|---|
+| `23371ff` … `ca76ee9` | `docs/硬件加速利用评估.md` 与 `README.md` 同步 P0/P1/P3、开关与 CI 状态 |
+| `d73e04a` | `core/upstream.lock [asset.stage2]` 升级到 `ztb666ai/concord prism-v0.1.2`（`concord-linux-arm64.gz` 22,148,786 B，sha256 `27ebb25b…31409e`），同步 `build-apk.yml` 缓存键与 `ADR-0001` 第九节 |
+| `40f92f9` | `prism/patches/0011-concord-tuning.patch`：`init.d/prism` 在 `core_type=concord` 且 `ktls_tx=1` 时自动 `procd_append_param env CONCORD_KTLS=1`（置于 `concord_env` 透传前，允许 UCI 覆盖） |
+| `1836bf1` / `e18bfab` | 更新 `README.md` 与评估文档 §8，记录 r40 真机验收数据与 `ktls_tx` 联动 |
+
+---
+
+## 三、开关与回退
+
+| 开关 | 作用 |
+|---|---|
+| UCI `option ktls_tx '1'`（默认 1） | Go 核：不设 `PRISM_NO_KTLS`；**Concord 核：自动注入 `CONCORD_KTLS=1`**（`40f92f9` 起） |
+| UCI `option sec_offload` / `npu_offload` | 任一为 0 时自动置 `PRISM_NO_HW_SEC=1` 并把 `ktls_tx` 归零 |
+| UCI `list concord_env 'CONCORD_KTLS=0'` | 单独覆盖 Rust 核 kTLS（不影响 Go 核） |
+| `PRISM_NO_HW_SEC=1` | QUIC 回落 aws-lc-rs，P3 停止写 nft |
+| `CONCORD_DYNAMIC_DIRECT=0` | 单独关闭 P3 |
+| `PRISM_NO_DIRECT_OFFLOAD=1` | 关闭 P3（由 `npu_offload=0` 自动设置） |
+
+无 `/dev/zx279133-sec` 的设备（CI / 桌面 / 非 ZX279133）自动软件兜底；kTLS 在非 AES-GCM 套件、非裸 TCP、握手有 leftover/early data、`setsockopt` 失败时回落用户态记录层。
+
+回退方式：设备 `/tmp/concord.r39.bak` 保留旧核心（md5 `3b70d51b…`）；`core/upstream.lock` 指回 `v0.1.1` 后重跑 `build-apk` 即可恢复旧包。
+
+---
+
+## 四、构建与真机验收
+
+### 4.1 CI 产物
+- `ztb666ai/concord` run `52939282697`：`prism-v0.1.2`，核心解压后 44,470,168 B，sha256 `e40cfa4f…0b57e`
+- `ztb666ai/PrismConcordRust` run `52941466606`（r40 首包）与 `52946880132`（`ktls_tx` 联动后）均成功，产物 `luci-app-prism-2.0.0-r40.apk`（约 24.6 MB）与 `luci-app-prism-full.tar.gz`
+- `concord` 的 Lint / Release build / Interop / Vendored crates / 独立硬件单测全绿；Android×3、Windows clippy、netstack 2 用例为基线 `359684e` 遗留失败
+
+### 4.2 真机结果
+- 升级 `luci-app-prism` r39 → r40，核心与 `prism-v0.1.2` 逐字节一致，API `/version` = `v0.1.2`，`/etc/config/prism` 无变更
+- **P0 硬件实证**：`/proc/<pid>/fd` 出现 `/dev/zx279133-sec`（r39 为 0）；`/sys/kernel/debug/zx279133-ipsec/stats` 显示 `open_fds=1 active_sess=51/256 sw=0/0`。切 `MSProxy=AUTO`（仅运行时选择器，未改 YAML）后 3 次 MASQUE 延迟测试（42/49/52 ms），`pd1_hw_fifo` `enq +131`、`cmp +131`、`bytes +91,903`，无新增解密错误
+- **P1 kTLS 实证**：`CONCORD_KTLS=1` 下 `/proc/net/tls_stat` 的 `TlsTxSw`/`TlsRxSw` 由 0 → 35，`TlsDecryptError=0`，`TlsTxDevice=0`（内核软件 kTLS，尚未启用设备卸载）
+- **联动闭环**：装机新 APK 并删除手工 `concord_env` 后，仅靠 `ktls_tx=1` 即自动获得 `CONCORD_KTLS=1`
+- **稳定性**：核心 State S、CPU 0%、VmRSS 约 31 MiB、5 线程；TUN / FW4 / NPU ZFP4 TUN v2 均正常
+
+---
+
+## 五、已知限制与后续
+
+1. kTLS 当前走软件路径（`TlsTxDevice=0`）；未处理 TLS1.3 KeyUpdate / `close_notify`，`Send` 仍为普通 tokio 写，大流量部分写风险需压测；可进一步做 TX zerocopy 与 TLS1.2 限定。
+2. P0 头部保护（HP）仍由 aws-lc 完成，未搬 SEC；64 包合批与 256 B 硬件阈值未启用。
+3. P3 只写 nft 集合；`dynamic_direct_v4/v6` 元素增长、`PRISM_NO_HW_SEC=1` 与 kTLS 开/关的吞吐 A/B 待补。
+4. SEC `pd1_hw_fifo` 的 `err` 计数由基线 9 缓增至 16（同期 enq 增约 6000，`err_irqs=0`、无解密错误、链路正常），属驱动既有计数行为，建议长时观察。
