@@ -5,9 +5,13 @@ name: build-apk
 #   + concord 核心（etc/prism/core/concord；默认取 core/upstream.lock [asset.stage2] 自建静态版）。
 #   设备解压到 / 即可完成安装（适用于固件里根本没打包 luci-app-prism 的情况）。
 #
-# 为什么不用 apk：OpenWrt 25.12 的 SDK 已没有 `package/xxx/install` 目标，
-# 而 `make package/xxx/compile` 也不再往 bin/packages 产出包体。
-# 与其猜新目标名，不如直接汇编安装树——对纯脚本包（+一个自编二进制）完全等价。
+# 为什么不用完整 OpenWrt SDK：snapshots 的 SDK 已经 480 MB+，在 CI 上下载十分钟起步
+# 还经常断流（实测卡在下载阶段 15 分钟无进展）。而本包真正需要编译的只有一个纯
+# POSIX 的 C 文件 prism-mem.c，因此改为：
+#   - 用 zig cc（47 MB，官方 sha256 校验）交叉编译到 aarch64-linux-musl 静态二进制；
+#   - 用 Alpine 的 apk-tools-static（2.2 MB）里的 `apk mkpkg` 打真 apk 包（无签名，
+#     设备端用 `apk add --allow-untrusted`）。
+# 纯脚本文件树照旧直接汇编，与 SDK 的 `make package/compile` 产物等价。
 #
 # 默认核心是自建静态版（concord-linux-arm64.gz，无 libstdc++/libgcc_s 依赖，jemalloc 低 RSS）；
 # 想回到官方动态版：把下载步骤里的 [asset.stage2] 换成 [asset.stage1] 并去掉 gunzip 分支即可。
@@ -36,46 +40,53 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: actions/cache@v4
-        id: sdk-cache
         with:
-          path: /tmp/sdk.tar.zst
-          key: sdk-armsr-armv8-261227
+          path: /tmp/zig.tar.xz
+          key: zig-0.13.0-linux-x86_64-d45312e61ebc
 
       - uses: actions/cache@v4
         with:
           path: /tmp/concord
           key: concord-stage2-4b4449f6
 
-      - name: 下载并解压 OpenWrt SDK
+      - name: 准备 zig cc 交叉编译工具链
         run: |
           set -eu
-          BASE=https://downloads.openwrt.org/snapshots/targets/armsr/armv8
-          if [ ! -s /tmp/sdk.tar.zst ]; then
-            # 目录列表同样会断流，带重试抓一次
-            FILE=$(curl -fsSL --http1.1 --retry 5 --retry-delay 5 --retry-all-errors "$BASE/" \
-                   | grep -oE 'openwrt-sdk-[^"]+Linux-x86_64\.tar\.zst' | head -1)
-            [ -n "$FILE" ] || { echo "ERROR: 目录列表里找不到 SDK 文件名"; exit 1; }
-            echo "SDK: $FILE"
-            # downloads.openwrt.org 经常在 HTTP/2 传输中途断流（curl 92 PROTOCOL_ERROR），
-            # 必须 --http1.1 + 重试；下载完再用 zstd -t 确认不是半截文件。
-            ok=0
-            for attempt in 1 2 3 4; do
+          ZIG_VER=0.13.0
+          ZIG_URL="https://ziglang.org/download/${ZIG_VER}/zig-linux-x86_64-${ZIG_VER}.tar.xz"
+          ZIG_SHA=d45312e61ebcc48032b77bc4cf7fd6915c11fa16e4aad116b66c9468211230ea
+          if [ ! -s /tmp/zig.tar.xz ]; then
+            for attempt in 1 2 3; do
               if curl -fsSL --http1.1 --retry 5 --retry-delay 5 --retry-all-errors \
-                   --connect-timeout 20 --max-time 900 \
-                   -o /tmp/sdk.tar.zst "$BASE/$FILE" && zstd -t /tmp/sdk.tar.zst >/dev/null 2>&1; then
-                ok=1
+                   --connect-timeout 20 --max-time 600 -o /tmp/zig.tar.xz "$ZIG_URL" \
+                 && echo "$ZIG_SHA  /tmp/zig.tar.xz" | sha256sum -c -; then
                 break
               fi
-              echo "SDK 下载失败（第 $attempt 次），5 秒后重试"
+              echo "zig 下载失败（第 $attempt 次），重试"
+              [ "$attempt" = 3 ] && { echo "ERROR: zig 下载失败"; exit 1; }
               sleep 5
             done
-            [ "$ok" = "1" ] || { echo "ERROR: SDK 下载 4 次均失败"; exit 1; }
           else
-            echo "SDK 命中缓存"
+            echo "$ZIG_SHA  /tmp/zig.tar.xz" | sha256sum -c -
           fi
-          mkdir -p /tmp/sdk
-          tar -I zstd -xf /tmp/sdk.tar.zst -C /tmp/sdk --strip-components=1
-          echo "SDK 就位"
+          mkdir -p /tmp/zig
+          tar -xJf /tmp/zig.tar.xz -C /tmp/zig --strip-components=1
+          /tmp/zig/zig version
+          echo "/tmp/zig" >> "$GITHUB_PATH"
+
+      - name: 准备 apk-tools-static（打 apk 包用）
+        run: |
+          set -eu
+          # 固定版本 + 本地校验过的 sha256；来源 Alpine v3.23 主仓库
+          APK_TOOLS_URL=https://dl-cdn.alpinelinux.org/alpine/v3.23/main/x86_64/apk-tools-static-3.0.15-r0.apk
+          APK_TOOLS_SHA=36928484b59f36b321ab5bddc7332f6351c72fab841b53e777e52f9fa1e8a680
+          curl -fsSL --http1.1 --retry 5 --retry-delay 5 --retry-all-errors \
+            --connect-timeout 20 --max-time 300 -o /tmp/apk-tools-static.apk "$APK_TOOLS_URL"
+          echo "$APK_TOOLS_SHA  /tmp/apk-tools-static.apk" | sha256sum -c -
+          mkdir -p /tmp/apktools
+          tar xzf /tmp/apk-tools-static.apk -C /tmp/apktools
+          /tmp/apktools/sbin/apk.static --version
+          echo "APKBIN=/tmp/apktools/sbin/apk.static" >> "$GITHUB_ENV"
 
       - name: 取上游包源码并打补丁
         run: |
@@ -135,21 +146,23 @@ jobs:
           print("prism-run injected at line", idx[0])
           PY
 
-      - name: 编译 prism-mem（唯一需要交叉编译的组件）
+      - name: 编译 prism-mem（zig cc → aarch64-linux-musl 静态）
         run: |
           set -eu
-          cp -a /tmp/zwrt/package/fxfall/luci-app-prism /tmp/sdk/package/
-          cd /tmp/sdk
-          # 必须在 .config 里显式选中，否则 compile 目标会静默跳过这个包
-          echo "CONFIG_PACKAGE_luci-app-prism=y" >> .config
-          make defconfig
-          echo "=== .config 里的包选择 ==="
-          grep -i 'luci-app-prism' .config || echo "WARNING: .config 里没有该包"
-          make package/luci-app-prism/compile V=s
-          echo "=== build_dir 下的包目录 ==="
-          find /tmp/sdk/build_dir -maxdepth 3 -type d -name 'luci-app-prism*' | head
-          echo "=== prism-mem（用 -ls，SDK 里没有 file 命令）==="
-          find /tmp/sdk/build_dir -type f -name 'prism-mem' -ls | head
+          SRC=/tmp/zwrt/package/fxfall/luci-app-prism/src/prism-mem.c
+          test -f "$SRC"
+          # 与包 Makefile 等价的告警级别（-Werror），交叉到 musl 静态，产物无 PT_INTERP / DT_NEEDED
+          zig cc -target aarch64-linux-musl -std=c11 -Wall -Wextra -Werror -O2 \
+            -o /tmp/prism-mem "$SRC"
+          ls -l /tmp/prism-mem
+          python3 - <<'PY'
+          b = open("/tmp/prism-mem", "rb").read()
+          assert b[:4] == b"\x7fELF", "不是 ELF"
+          e_machine = int.from_bytes(b[18:20], "little")
+          assert e_machine == 183, f"e_machine={e_machine} 不是 aarch64"
+          assert b"ld-musl" not in b, "意外带上了动态加载器"
+          print("prism-mem OK:", len(b), "bytes, aarch64, static")
+          PY
 
       - name: 下载 concord 核心（按 upstream.lock 校验 sha256）
         run: |
@@ -201,10 +214,10 @@ jobs:
         run: |
           set -eu
           PKG=/tmp/zwrt/package/fxfall/luci-app-prism
-          MEM=$(find /tmp/sdk/build_dir -type f -name 'prism-mem' | head -1)
-          echo "prism-mem = ${MEM:-未找到}"
+          MEM=/tmp/prism-mem
+          echo "prism-mem = $MEM"
           # 硬校验：编不出来就让 CI 红，不要产出缺组件的安装树
-          test -n "$MEM" || { echo "ERROR: prism-mem 未被编译，检查 Build/Compile 是否执行"; exit 1; }
+          test -x "$MEM" || { echo "ERROR: prism-mem 未被编译"; exit 1; }
 
           rm -rf out/tree
           mkdir -p out/tree
@@ -245,10 +258,8 @@ jobs:
 
           tar czf out/luci-app-prism-full.tar.gz -C out/tree .
 
-          # 用 SDK 自带的 apk mkpkg + 私钥签名，产出可直接 apk add 的包
-          APKBIN=/tmp/sdk/staging_dir/host/bin/apk
-          KEY=/tmp/sdk/private-key.pem
-          # 设备实际架构是 aarch64_cortex-a53（SDK 默认 generic 会被 apk 拒绝）
+          # 用 Alpine 的 apk mkpkg 产出 apk v3 包（无签名，设备端 --allow-untrusted）
+          # 设备实际架构是 aarch64_cortex-a53（generic 会被 apk 拒绝）
           APK_ARCH="${APK_ARCH:-aarch64_cortex-a53}"
           cat > /tmp/post-install.sh <<'EOS'
           #!/bin/sh
@@ -273,17 +284,26 @@ jobs:
           sed -i 's/^          //' /tmp/post-install.sh
           chmod 0755 /tmp/post-install.sh
 
+          # prism-mem 是静态链接，所以包本身没有任何运行库依赖
           "$APKBIN" mkpkg \
             --info "name:luci-app-prism" \
             --info "version:${VER}" \
             --info "arch:${APK_ARCH}" \
             --info "description:LuCI app for prism (bundled concord core)" \
             --info "license:MIT" \
-            --info "depends:libc" \
             --script "post-install:/tmp/post-install.sh" \
             --files out/tree \
-            --sign "$KEY" \
             --output "out/luci-app-prism-${VER}.apk"
+
+          # 自检：把刚打出来的 apk 装进一个空 rootfs，确认关键文件都进去了
+          sudo "$APKBIN" --root /tmp/verify --initdb --arch "$APK_ARCH" \
+            --allow-untrusted --no-network --no-scripts add "out/luci-app-prism-${VER}.apk"
+          test -x /tmp/verify/etc/init.d/prism
+          test -x /tmp/verify/usr/libexec/prism/prism-mem
+          test -x /tmp/verify/etc/prism/core/concord
+          test -f /tmp/verify/etc/prism/ui/index.html
+          echo "apk 自检通过"
+          sudo rm -rf /tmp/verify
 
           # 树已被 chown 成 root，删除同样需要 root
           sudo rm -rf out/tree
@@ -329,6 +349,8 @@ jobs:
             - r33 起 profile 里的 `dns.fake-ip-filter` / `fake-ip-filter-mode` 优先，
               不再被 uci 的 fakeip_filter 列表整段覆盖（支持 `rule-set:` mrs 引用）
             - 依赖：无（静态 musl，不再需要 `libstdc++.so.6` / `libgcc_s.so.1`）
-            - 包用 SDK 私钥签名，设备不认这个 key，所以需要 `--allow-untrusted`
+            - 包由 Alpine `apk mkpkg` 打制，未签名（设备不认签名），所以需要 `--allow-untrusted`
+            - prism-mem 由 zig cc 交叉编译为 aarch64-linux-musl 静态二进制（不再依赖 OpenWrt SDK），
+              因此包本身无任何运行库依赖；CI 会把产物装进空 rootfs 自检后再上传
           files: out/*
           fail_on_unmatched_files: false
