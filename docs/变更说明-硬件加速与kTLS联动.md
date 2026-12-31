@@ -57,7 +57,14 @@
 - `41a84fc` + `6787e62`（kTLS 正确性）：`tls/src/record/send.rs` 抽出 `drain_records()`，kTLS 模式每次只写一条完整记录，拒绝部分写与 writev 合批（内核 kTLS TX 不能从记录中间续写）；`answer_key_update` 在 kTLS 下快速失败而非静默忽略，避免对端换密钥后 RX 失效；用户态合批路径与 3 个新单测保持不变。
 - `dd6ce01` → `d728fda` → `46bc472` → `a4a6544` → `9726850`（QUIC HP 硬件化）：新增 `concord-sec::hp::SecHp`（`ZX_SEC_ALG_AES_128_ECB=17`，16 B sample / 0 IV / 0 tag，符合驱动 skcipher `tag_len=0,aad_len=0,16 B 对齐` 约束），`SecAlgorithm::header_protection_key` 在设备可用时返回 `SecHpKey`，否则回退内层 aws-lc-rs；新增 FIPS-197 向量单测；同步 `crates/sec/Cargo.toml` 的 `aes` 依赖与 `Cargo.lock` / `fuzz/Cargo.lock`。64 包合批暂缓：rustls `PacketKey` 为逐包 API，低负载下后台合批线程的同步开销大于收益。
 
-### 2.2 `ztb666ai/PrismConcordRust`（HEAD `e18bfab`）
+### 2.2 上游同步与合并后门禁修复（fork main HEAD `df29cc11`）
+
+- `5089e2cc` 合并上游 `concord-net/concord` 的 7 个新提交：`818fa055` socks5 close-all 后不再回 connected、`be7821a7` Windows 拒绝经过普通文件的路径、`e47edaa7` netstack 关闭连接测试（修掉 2 个 `link did not settle` 基线用例）、`73720715` Android arm64 库体积预算 55 MB、`0140eccb` `.agents` 文档精简、`9f42c6c2` xtask 私有名单只读 git-ignored 列表、`c6d556a1` ShadowTLS v2 测试不再发 session ticket。合并时保留 fork 的 OpenWrt-only `ci.yaml`（`git checkout --ours`）。
+- 合并带入了上游新增的 xtask 门禁（每个 workspace member 继承 workspace lints、`allow` 必须带 `reason`、crate 任务必须走 `Tasks`、所有数字常量需有 tunables/wire 依据）：`c86426ce` / `5a214003` / `df29cc11` 让 `concord-sec` 继承 workspace lints，并为 `device.rs` / `ktls.rs` / `uapi.rs` / `aead.rs` 的 `allow(unsafe_code)`、`allow(dead_code)`、`allow(clippy::disallowed_methods)` 补 `reason`，`xtask/src/unsafe_policy.rs` 的 `ALLOWED` 加入 `crates/sec/`；`41d86d7a` 把 `direct_offload` worker 改为 `Tasks::spawn_to_end`（`note(ip, &self.tasks)`）；`0f4f6742` 新增 `.agents/reference-choices/tunables/sec.md` 并补 `proxy.md` 的 `direct_offload` 5 项与 `wire.md` 的 `sec::uapi::*` / `sec::ktls::*` / `tls::sec_quic::*`。
+- 测试稳定性：`e5b926a4` 让 `udp_round_trip` 的 `udp_expect` 在 10 s 内忽略与期望回显不符的杂包，超时报错带上杂包来源、长度与首个差异字节（25 次 debug 循环未复现原始串包，根因未确证，属测试侧加固）；`a3586632` 让 mesh 测试 `ClaimRig` 先 `push` 桥再 `shows(CLAIMED_NETMAP)`，修掉 `bring_stack_up` 读到空 `bridges` 的竞态。
+- 本轮不改硬件路径、环境开关与 `core/upstream.lock`（仍 `prism-v0.1.2`）。
+
+### 2.3 `ztb666ai/PrismConcordRust`（HEAD `e18bfab`）
 
 | 提交 | 内容 |
 |---|---|
@@ -91,7 +98,8 @@
 - `ztb666ai/concord` run `52939282697`：`prism-v0.1.2`，核心解压后 44,470,168 B，sha256 `e40cfa4f…0b57e`
 - `ztb666ai/PrismConcordRust` run `52941466606`（r40 首包）与 `52946880132`（`ktls_tx` 联动后）均成功，产物 `luci-app-prism-2.0.0-r40.apk`（约 24.6 MB）与 `luci-app-prism-full.tar.gz`
 - `concord` 第二轮优化 run `52957174511`（HEAD `9726850`）：Lint / Release build / Interop / Vendored crates 全绿；`concord-sec` 18 项、`concord-tls` 393 项单测全过（含 P4 套件偏好、kTLS 整记录写 / 部分写拒绝、HP FIPS-197 向量）
-- 基线 `359684e` 遗留红项：netstack 2 个 `link did not settle`（`crates/netstack/src/tests.rs:450`），与本次改动无关；Android×3 `runs_as_root`、Windows clippy `lan_prefixes` 属非目标平台，不再纳入验收口径（本软件仅面向 OpenWrt / aarch64 Linux）
+- 上游同步后的 `concord` main HEAD `df29cc11`：PR #2 run `52979191392` 与 main push run `52985707998` 的 Lint / Test / Release build / Vendored crates / Interop 5 个 job 全绿；Test 内的硬件加速测试、完整 workspace 单测、无默认 feature 测试、TUN root 测试、kernel-peer TCP 测试全部通过（netstack 2 个 `link did not settle` 基线用例已由上游 `e47edaa7` 修复）
+- 基线 `359684e` 遗留红项：netstack 2 个 `link did not settle`（`crates/netstack/src/tests.rs:450`）已随上游 `e47edaa7` 修复；Android×3 `runs_as_root`、Windows clippy `lan_prefixes` 属非目标平台，不再纳入验收口径（本软件仅面向 OpenWrt / aarch64 Linux）
 
 ### 4.2 真机结果
 - 升级 `luci-app-prism` r39 → r40，核心与 `prism-v0.1.2` 逐字节一致，API `/version` = `v0.1.2`，`/etc/config/prism` 无变更
@@ -108,4 +116,5 @@
 2. P0 头部保护已搬 SEC AES-128-ECB（硬件失败回退软件）；`IOC_SUBMIT_BATCH` 64 包合批与 `MIN_HW_BYTES=128` 阈值尚未启用，需结合真实吞吐与 CPU 占用再评估。
 3. P3 只写 nft 集合；`dynamic_direct_v4/v6` 元素增长、`PRISM_NO_HW_SEC=1` 与 kTLS 开/关的吞吐 A/B 待补；首包 NPU 卸载（`0x0e DirectBatch`）未联动。
 4. SEC `pd1_hw_fifo` 的 `err` 计数缓增（9→16→23）已定位：驱动 `257-crypto-zx279133-ipsec.patch` 中 `err` 即 `pd1_errors`，仅在 `zx_pd1_complete_one_locked` 收到 `hw_err != 0` 时递增；`zx_decode_pd_status` 将 ICV 校验失败记为 `-EBADMSG`，加密方向会归零，因此主要是解密方向 GCM tag 校验失败（公网非法/过期 QUIC 包），`concord-sec` 映射为 `DecryptError` 丢弃。实测后续 +30 ops 与 63 次 kTLS 握手期间 `err` 未增长，属预期行为，无需修复。
-5. CI 回归闸门（`c39bd0c` 已精简）：目标平台仅 OpenWrt / ZWRT（aarch64 Linux + musl），已移除 Android / Windows / macOS job 与 NDK action，`build-prism.yml` 在每次 PR / main push 构建 `aarch64-unknown-linux-musl`；Linux 侧剩余 netstack 2 个 `link did not settle`（`359684e` 遗留）待处理或标记忽略。
+5. CI 回归闸门（`c39bd0c` 已精简，`df29cc11` 全绿）：目标平台仅 OpenWrt / ZWRT（aarch64 Linux + musl），已移除 Android / Windows / macOS job 与 NDK action，`build-prism.yml` 在每次 PR / main push 构建 `aarch64-unknown-linux-musl`；netstack 2 个 `link did not settle` 基线用例已由上游 `e47edaa7` 修复，`Test` job 全绿。
+6. Interop `mieru-udp-hint` 偶发串包：`udp_round_trip` 现会跳过非期望回显的杂包，并在超时中报出杂包来源与长度；25 次 debug 循环未复现，根因未确证（怀疑 mieru 客户端在多会话/端口复用时把另一会话数据送到 `mieru-udp-hidden` 监听）。若再次出现，超时报错里的 `from` / 长度可直接定位。
