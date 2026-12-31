@@ -3,7 +3,7 @@
 ## 基线
 
 - 上游：`fxfall/ZWRT` 分支 `next`，目录 `package/fxfall/luci-app-prism`
-- 包版本：`Makefile` 里 `PKG_VERSION:=2.0.0`、`PKG_RELEASE:=26`
+- 包版本：`Makefile` 里 `PKG_VERSION:=2.0.0`、`PKG_RELEASE:=28`（2026-12-31 重新对齐：10 个补丁在 r28 上逐个 `git apply` 全通过）
 - 生成方式：在基线副本上逐处修改后 `git diff` 产出，已用 `git apply --check` 与 `dash -n` 双重校验
 
 上游改版后 `PKG_RELEASE` 若变化，本组补丁需要重新基线（尤其 `prism-ctl` 的上下文行）。
@@ -38,7 +38,7 @@ git apply /path/to/0001-*.patch   # 逐个应用，顺序即 series 顺序
 | 0006 | `view/prism/diag.js` | 诊断页原生支持：目标下拉加 concord、二进制状态多一行、上传后自动切目标、仓库/版本映射 |
 | 0008 | `root/etc/config/prism`、`view/prism/service.js` | 默认转发引擎改为 Concord；核心日志级别默认「仅错误」 |
 | 0009 | `prism-ctl`、`luci.prism`、`view/prism/diag.js` | 面板更新改为后台任务 + 状态轮询，避免同步 RPC 超时 |
-| 0010 | `src/prism-mem.c` | 兼容 ZX279132 独立 nnp 驱动的 `/dev/nnp` + magic `'V'` TUN V2 接口 |
+| 0010 | `src/prism-mem.c` | 兼容 ZX279132 独立 nnp 驱动的 TUN V2 ioctl magic `'V'`：上游 r28 已把 `/dev/nnp` 作为首选节点但只发 magic `'N'`，这里在 `ENOTTY` 时自动换 `'V'` 重试并记住结果 |
 
 ## 关键设计点
 

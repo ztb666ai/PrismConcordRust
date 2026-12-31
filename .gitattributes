@@ -1,0 +1,7 @@
+# 仓库在 Linux/OpenWrt 侧消费（git apply、sh 执行），统一强制 LF，避免 Windows 上
+# core.autocrlf=true 把补丁与脚本改成 CRLF 后 `git apply` 全部上下文失配。
+* text=auto eol=lf
+*.patch text eol=lf
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

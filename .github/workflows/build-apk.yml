@@ -1,4 +1,4 @@
-﻿name: build-apk
+name: build-apk
 
 # 产物：luci-app-prism-full.tar.gz
 #   包含打完补丁的完整文件树（root/ + htdocs/）+ 交叉编译出来的 prism-mem 二进制
@@ -65,7 +65,7 @@ jobs:
         run: |
           set -eu
           git clone --depth 1 --filter=blob:none --sparse \
-            -b next https://github.com/fxfall/ZWRT /tmp/zwrt
+            -b master https://github.com/fxfall/ZWRT /tmp/zwrt
           cd /tmp/zwrt
           git sparse-checkout set package/fxfall/luci-app-prism
           for p in "$GITHUB_WORKSPACE"/prism/patches/0*.patch; do
