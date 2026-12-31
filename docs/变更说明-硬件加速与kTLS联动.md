@@ -62,7 +62,7 @@
 - `5089e2cc` 合并上游 `concord-net/concord` 的 7 个新提交：`818fa055` socks5 close-all 后不再回 connected、`be7821a7` Windows 拒绝经过普通文件的路径、`e47edaa7` netstack 关闭连接测试（修掉 2 个 `link did not settle` 基线用例）、`73720715` Android arm64 库体积预算 55 MB、`0140eccb` `.agents` 文档精简、`9f42c6c2` xtask 私有名单只读 git-ignored 列表、`c6d556a1` ShadowTLS v2 测试不再发 session ticket。合并时保留 fork 的 OpenWrt-only `ci.yaml`（`git checkout --ours`）。
 - 合并带入了上游新增的 xtask 门禁（每个 workspace member 继承 workspace lints、`allow` 必须带 `reason`、crate 任务必须走 `Tasks`、所有数字常量需有 tunables/wire 依据）：`c86426ce` / `5a214003` / `df29cc11` 让 `concord-sec` 继承 workspace lints，并为 `device.rs` / `ktls.rs` / `uapi.rs` / `aead.rs` 的 `allow(unsafe_code)`、`allow(dead_code)`、`allow(clippy::disallowed_methods)` 补 `reason`，`xtask/src/unsafe_policy.rs` 的 `ALLOWED` 加入 `crates/sec/`；`41d86d7a` 把 `direct_offload` worker 改为 `Tasks::spawn_to_end`（`note(ip, &self.tasks)`）；`0f4f6742` 新增 `.agents/reference-choices/tunables/sec.md` 并补 `proxy.md` 的 `direct_offload` 5 项与 `wire.md` 的 `sec::uapi::*` / `sec::ktls::*` / `tls::sec_quic::*`。
 - 测试稳定性：`e5b926a4` 让 `udp_round_trip` 的 `udp_expect` 在 10 s 内忽略与期望回显不符的杂包，超时报错带上杂包来源、长度与首个差异字节（25 次 debug 循环未复现原始串包，根因未确证，属测试侧加固）；`a3586632` 让 mesh 测试 `ClaimRig` 先 `push` 桥再 `shows(CLAIMED_NETMAP)`，修掉 `bring_stack_up` 读到空 `bridges` 的竞态。
-- 本轮不改硬件路径、环境开关与 `core/upstream.lock`（仍 `prism-v0.1.2`）。
+- 同步本身不改硬件路径与环境开关；随后用 `build-prism` run `52991409117` 重新构建核心 `prism-v0.1.3`（commit `df29cc11`；`concord-linux-arm64.gz` 22,149,909 B，sha256 `dc5ffb5d…9872`，解压 44,470,168 B），`core/upstream.lock [asset.stage2]` 升级到该版本，`build-apk` run `52993565232` 产出 `luci-app-prism-2.0.0-r41.apk`（Release `v2.0.0-r41-concord`）。
 
 ### 2.3 `ztb666ai/PrismConcordRust`（HEAD `e18bfab`）
 
@@ -72,6 +72,7 @@
 | `d73e04a` | `core/upstream.lock [asset.stage2]` 升级到 `ztb666ai/concord prism-v0.1.2`（`concord-linux-arm64.gz` 22,148,786 B，sha256 `27ebb25b…31409e`），同步 `build-apk.yml` 缓存键与 `ADR-0001` 第九节 |
 | `40f92f9` | `prism/patches/0011-concord-tuning.patch`：`init.d/prism` 在 `core_type=concord` 且 `ktls_tx=1` 时自动 `procd_append_param env CONCORD_KTLS=1`（置于 `concord_env` 透传前，允许 UCI 覆盖） |
 | `1836bf1` / `e18bfab` | 更新 `README.md` 与评估文档 §8，记录 r40 真机验收数据与 `ktls_tx` 联动 |
+| `34d2ee7` | `core/upstream.lock [asset.stage2]` 升级到 `prism-v0.1.3`（`dc5ffb5d…9872`），`build-apk.yml` 缓存键改为 `concord-stage2-dc5ffb5d`、包版本升到 `2.0.0-r41` 并更新 Release 说明，新增 `CHANGELOG.md` |
 
 ---
 
@@ -99,6 +100,8 @@
 - `ztb666ai/PrismConcordRust` run `52941466606`（r40 首包）与 `52946880132`（`ktls_tx` 联动后）均成功，产物 `luci-app-prism-2.0.0-r40.apk`（约 24.6 MB）与 `luci-app-prism-full.tar.gz`
 - `concord` 第二轮优化 run `52957174511`（HEAD `9726850`）：Lint / Release build / Interop / Vendored crates 全绿；`concord-sec` 18 项、`concord-tls` 393 项单测全过（含 P4 套件偏好、kTLS 整记录写 / 部分写拒绝、HP FIPS-197 向量）
 - 上游同步后的 `concord` main HEAD `df29cc11`：PR #2 run `52979191392` 与 main push run `52985707998` 的 Lint / Test / Release build / Vendored crates / Interop 5 个 job 全绿；Test 内的硬件加速测试、完整 workspace 单测、无默认 feature 测试、TUN root 测试、kernel-peer TCP 测试全部通过（netstack 2 个 `link did not settle` 基线用例已由上游 `e47edaa7` 修复）
+- `concord` `build-prism` run `52991409117`（main `df29cc11`）：重新构建静态 musl 核心并发布 `prism-v0.1.3`（`concord-linux-arm64.gz` 22,149,909 B，sha256 `dc5ffb5d…9872`，解压 44,470,168 B）
+- `PrismConcordRust` `build-apk` run `52993535760`（push）与 `52993565232`（workflow_dispatch）：产出并发布 `v2.0.0-r41-concord` — `luci-app-prism-2.0.0-r41.apk`（24,634,197 B）与 `luci-app-prism-full.tar.gz`（24,711,201 B），apk 自检通过（内置核心 `prism-v0.1.3`）
 - 基线 `359684e` 遗留红项：netstack 2 个 `link did not settle`（`crates/netstack/src/tests.rs:450`）已随上游 `e47edaa7` 修复；Android×3 `runs_as_root`、Windows clippy `lan_prefixes` 属非目标平台，不再纳入验收口径（本软件仅面向 OpenWrt / aarch64 Linux）
 
 ### 4.2 真机结果
@@ -107,6 +110,7 @@
 - **P1 kTLS 实证**：`CONCORD_KTLS=1` 下 `/proc/net/tls_stat` 的 `TlsTxSw`/`TlsRxSw` 由 0 → 35，`TlsDecryptError=0`，`TlsTxDevice=0`（内核软件 kTLS，尚未启用设备卸载）
 - **联动闭环**：装机新 APK 并删除手工 `concord_env` 后，仅靠 `ktls_tx=1` 即自动获得 `CONCORD_KTLS=1`
 - **稳定性**：核心 State S、CPU 0%、VmRSS 约 31 MiB、5 线程；TUN / FW4 / NPU ZFP4 TUN v2 均正常
+- r41（内置 `prism-v0.1.3`，含 P4/kTLS 整记录写/HP 硬件化/上游同步）已发布 `v2.0.0-r41-concord`，尚未装机复测；以上真机数据仍来自 r40 / `prism-v0.1.2`
 
 ---
 

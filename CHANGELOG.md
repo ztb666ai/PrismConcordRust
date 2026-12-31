@@ -21,11 +21,12 @@
 
 - 版本号 `2.0.0-r41`，核心缓存键更新为 `concord-stage2-dc5ffb5d`。
 - 安装树、补丁、`CONCORD_KTLS=1` / `CONCORD_DYNAMIC_DIRECT=0` / `PRISM_NO_HW_SEC=1` 等开关与此前一致；仍为无运行库依赖的静态 musl 二进制。
-- 产物：`luci-app-prism-2.0.0-r41.apk`、`luci-app-prism-full.tar.gz`（见 GitHub Release `v2.0.0-r41-concord`）。
+- 产物：`luci-app-prism-2.0.0-r41.apk`（24,634,197 B）、`luci-app-prism-full.tar.gz`（24,711,201 B），见 GitHub Release `v2.0.0-r41-concord`。
 
 ### CI
 
 - `ztb666ai/concord`：`ci` run `52979191392`（PR #2）与 `52985707998`（main push）的 Lint / Test / Release build / Vendored crates / Interop 5 个 job 全绿；`build-prism` run `52991409117` 成功发布 `prism-v0.1.3`。
+- `ztb666ai/PrismConcordRust`：`build-apk` run `52993535760`（push）与 `52993565232`（workflow_dispatch，发布 Release）均成功，apk 自检通过。
 
 ## v2.0.0-r40-concord — 2026-12-31
 
