@@ -3,6 +3,24 @@
 本项目（Prism / Concord，仅面向 OpenWrt / ZWRT aarch64-musl）安装包与内置 concord 核心的变更记录。
 安装包版本形如 `v2.0.0-rNN-concord`（包内文件 `luci-app-prism-2.0.0-rNN.apk`），内置核心由 `ztb666ai/concord` 的 `prism-vX.Y.Z` Release 提供。
 
+## v2.0.0-r44-concord — 2027-01-01
+
+内置核心：`ztb666ai/concord prism-v0.1.5`（commit `dd5a401`，`build-prism` run `53090449685`；CI 5 job 全绿）。
+
+### 核心（concord）
+
+- **修复 MASQUE / QUIC 系协议全部握手超时**：r41 引入的 QUIC 头部保护（HP）硬件化把 16 B 单块 AES-128-ECB 下发 `/dev/zx279133-sec`（`ZX_SEC_ALG_AES_128_ECB=17`）。真机排查：
+  - 硬件 ECB 原语正确：FIPS-197 向量、2000 次单线程、8 线程并发 2400 次多密钥压测均逐字节一致。
+  - 但 HP 走 SEC UAPI 的同步 ioctl 路径会让 QUIC 握手超时。临时将 `AUDIT_INTERVAL` 降为 1（每次掩码与软件对拍）后仍零 mismatch、零熔断，MASQUE 依旧 `504 Timeout`；仅关闭 HP 硬件即恢复（约 150 ms）。
+  - 根治：`SecHp` 保留完整硬件实现与真机向量自检，但 QUIC HP **默认使用软件 AES-128-ECB**（aarch64 AES 指令，纳秒级）；仅 `PRISM_SEC_HP_HW=1` 显式开启 HP 硬件供诊断/驱动修复后复测。
+- **硬件优先策略保持不变**：P0 QUIC 载荷 AES-GCM（NIST 向量真机自检）、P1 kTLS、P3 DIRECT 动态学习、P4 AES-GCM 套件偏好均继续硬件优先；新增 `PRISM_NO_HW_QUIC_GCM` / `PRISM_NO_HW_HP` 独立开关，`PRISM_NO_HW_SEC=1` 仍可一键全关。
+- 真机验证（默认配置 `CONCORD_KTLS=1`）：MASQUE 10/10 + IPv6 8/8 节点恢复（144–170 ms 为主），VLESS 正常；启动日志仅见 `SEC GCM ... hardware enabled`，`pd1_dev_sec open_fds=1` 且 `pd1_hw_fifo enq` 随连接增长。
+
+### 安装包 / 锁文件（prism）
+
+- `core/upstream.lock [asset.stage2]` 升级到 `prism-v0.1.5`（gz 22,158,160 B，sha256 `04f568b73db75b9928df16ed390bd855de4e402250ac5ef65ed4efdc218279b7`，解压 44,470,344 B），`build-apk.yml` 缓存键同步为 `concord-stage2-04f568b7`，`VER="2.0.0-r44"`。
+- 升包后需 `/etc/init.d/prism restart`（apk upgrade 路径不执行 post-install）。
+
 ## v2.0.0-r43-concord — 2027-01-01
 
 内置核心：`ztb666ai/concord prism-v0.1.4`（commit `560c84a9`，`build-prism` run `53008507026`）。
