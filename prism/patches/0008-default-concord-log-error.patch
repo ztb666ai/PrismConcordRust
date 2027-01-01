@@ -1,21 +1,8 @@
-diff --git a/root/etc/config/prism b/root/etc/config/prism
---- a/root/etc/config/prism
-+++ b/root/etc/config/prism
-@@ -1,8 +1,8 @@
- config main 'config'
- 	option enabled '0'
--	option core_type 'mihomo'
-+	option core_type 'concord'
- 	option mode 'rule'
--	option log_level 'warning'
-+	option log_level 'error'
- 	option ipv6 '1'
- 	option core_mode 'github'
- 	option core_path '/etc/prism/core/mihomo'
 diff --git a/htdocs/luci-static/resources/view/prism/service.js b/htdocs/luci-static/resources/view/prism/service.js
+index a898c87..7f78047 100644
 --- a/htdocs/luci-static/resources/view/prism/service.js
 +++ b/htdocs/luci-static/resources/view/prism/service.js
-@@ -641,7 +641,7 @@
+@@ -678,7 +678,7 @@ return view.extend({
  		o.value('mihomo', _('Mihomo 内核（YAML 配置，完整策略组生态）'));
  		o.value('singbox', _('sing-box 内核（JSON 配置，超低内存精简引擎）'));
  		o.value('concord', _('Concord 内核（Rust / mihomo 兼容 YAML，最省内存）'));
@@ -24,7 +11,7 @@ diff --git a/htdocs/luci-static/resources/view/prism/service.js b/htdocs/luci-st
  
  		o = s.taboption('general', form.ListValue, 'mode', _('路由运行模式'));
  		o.value('rule', _('规则路由 (Rule — 按策略与区域规则判定)'));
-@@ -705,11 +705,11 @@
+@@ -742,11 +742,11 @@ return view.extend({
  
  		o = s.taboption('advanced', form.ListValue, 'log_level', _('核心日志级别'));
  		o.value('silent', _('静默 (Silent)'));
@@ -39,3 +26,18 @@ diff --git a/htdocs/luci-static/resources/view/prism/service.js b/htdocs/luci-st
  
  		return m.render().then(function(formEl) {
  			return E('div', {}, [ statusTableWrap, formEl ]);
+diff --git a/root/etc/config/prism b/root/etc/config/prism
+index df2dbca..a864d84 100644
+--- a/root/etc/config/prism
++++ b/root/etc/config/prism
+@@ -1,8 +1,8 @@
+ config main 'config'
+ 	option enabled '0'
+-	option core_type 'mihomo'
++	option core_type 'concord'
+ 	option mode 'rule'
+-	option log_level 'warning'
++	option log_level 'error'
+ 	option ipv6 '1'
+ 	option core_mode 'github'
+ 	option core_path '/etc/prism/core/mihomo'

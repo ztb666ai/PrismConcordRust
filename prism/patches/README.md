@@ -3,7 +3,7 @@
 ## 基线
 
 - 上游：`fxfall/ZWRT` 分支 `master`，目录 `package/fxfall/luci-app-prism`
-- 包版本：`Makefile` 里 `PKG_VERSION:=2.0.0`、`PKG_RELEASE:=28`（2027-01-01 重新对齐：0001..0015 在 r28 上顺序 `git apply` 全通过）
+- 包版本：`Makefile` 里 `PKG_VERSION:=2.0.0`（2027-01-01 二次重新基线：上游 master 吸收了旧 0002/0004/0006/0007 并改写 prism-ctl/prism-run/diag.js，已删除这四个补丁；0005/0008/0009 按新上游重新生成；剩余 11 个在新 master 上顺序 `git apply` 全通过）
 - 生成方式：在基线副本上逐处修改后 `git diff` 产出，已用 `git apply --check` 与 `dash -n` 双重校验
 
 上游改版后 `PKG_RELEASE` 若变化，本组补丁需要重新基线（尤其 `prism-ctl` 的上下文行）。

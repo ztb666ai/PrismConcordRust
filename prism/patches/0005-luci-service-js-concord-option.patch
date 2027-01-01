@@ -1,17 +1,17 @@
 diff --git a/htdocs/luci-static/resources/view/prism/service.js b/htdocs/luci-static/resources/view/prism/service.js
-index 6e56da3..b76ef02 100644
+index f9fa98e..a898c87 100644
 --- a/htdocs/luci-static/resources/view/prism/service.js
 +++ b/htdocs/luci-static/resources/view/prism/service.js
-@@ -265,7 +265,7 @@ return view.extend({
+@@ -526,7 +526,7 @@ return view.extend({
+ 			var hw = st.hw || {};
  			var sec = hw.sec || {};
- 			var tv2 = hw.tun_v2 || {};
  			var coreType = st.core_type || uci.get('prism', 'config', 'core_type') || 'mihomo';
 -			var coreLabel = (coreType === 'singbox') ? 'sing-box' : 'Mihomo';
 +			var coreLabel = (coreType === 'singbox') ? 'sing-box' : ((coreType === 'concord') ? 'Concord' : 'Mihomo');
  			var ctrlPort = st.ctrl_port || uci.get('prism', 'config', 'ctrl_port') || '9090';
  			var ctrlSecret = uci.get('prism', 'config', 'ctrl_secret') || '';
  			var activeProf = st.active_profile || ((coreType === 'singbox')
-@@ -424,6 +424,7 @@ return view.extend({
+@@ -677,6 +677,7 @@ return view.extend({
  			_('支持在 Mihomo 与轻量化定制 sing-box 引擎间无缝热切换，共享同一套 nftables 防火墙、黑白名单 ACL 与 NPU / SEC 硬件加速链路。'));
  		o.value('mihomo', _('Mihomo 内核（YAML 配置，完整策略组生态）'));
  		o.value('singbox', _('sing-box 内核（JSON 配置，超低内存精简引擎）'));
