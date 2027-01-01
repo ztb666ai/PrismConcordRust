@@ -47,7 +47,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: /tmp/concord
-          key: concord-stage2-04f568b7
+          key: concord-stage2-810465b8
 
       - name: 准备 zig cc 交叉编译工具链
         run: |
@@ -246,7 +246,7 @@ jobs:
           test -f out/tree/etc/prism/ui/index.html || { echo "ERROR: 面板未进入安装树"; exit 1; }
           du -sh out/tree/etc/prism/ui
 
-          VER="2.0.0-r44"
+          VER="2.0.0-r45"
           printf '%s\n' "${VER} (core ${CONCORD_NAME:-unknown})" \
             > out/tree/usr/libexec/prism/version
 
@@ -324,13 +324,22 @@ jobs:
           tag_name: ${{ inputs.release_tag }}
           name: ${{ inputs.release_tag }}
           body: |
-            luci-app-prism（concord 版）安装包 r44
+            luci-app-prism（concord 版）安装包 r45
 
             **方式一（推荐）**
-            `apk add --allow-untrusted luci-app-prism-2.0.0-r44.apk`
+            `apk add --allow-untrusted luci-app-prism-2.0.0-r45.apk`
 
             **方式二**
             `tar xzf luci-app-prism-full.tar.gz -C /` 然后 `/etc/init.d/prism restart`
+
+            ## r45 变更（核心 `prism-v0.1.6`，基于 concord `817e9a9`）
+            - **健康检查失败不再静默**：urltest 延迟测试的拨号/探测失败改为 `[DEBUG]` 日志（此前错误全部被吞，面板"全部不可用"时设备侧无迹可循）。排查节点问题时把日志级别调到 debug 即可看到每个节点失败的确切原因
+            - 附带 `vision_probe` 诊断工具（concord 仓库 example，常规构建不含）
+            - **仍在排查**：路由器上无 `client-fingerprint`（rustls）的 TCP TLS 节点拨号失败；同配置在 CI x86_64 全链路可通，已排除服务器拒绝 rustls ClientHello。r45 的 debug 日志将给出设备侧确切错误
+            - 已确认与机场订阅 UUID 无关：服务端接受哈希回退 ID；Airport2 原生节点全死的真因是缺 `servername`（SNI=真实域名被服务器拒绝，伪装 SNI 必须是 `baidu.com`/`update.microsoft.com`）
+            - **运维注意**：`/etc/init.d/prism restart` 会按机场订阅重写 profile 节点字段，手工修改的节点参数会被订阅内容覆盖
+            - 核心 sha256 `810465b8…a0ca`，22,160,883 B
+            - P0 QUIC GCM / kTLS / DIRECT / P4 硬件加速与 r44 一致
 
             ## r44 变更（核心 `prism-v0.1.5`，基于 concord `dd5a401`）
             - **修复 MASQUE / QUIC 系协议全部不可用**：r41 把 16 B 单块 QUIC 头部保护（HP，AES-128-ECB）下发 `/dev/zx279133-sec`，该同步 ioctl 路径导致 QUIC 握手全部超时（MASQUE `504 Timeout`）。真机全量对拍证实硬件 ECB 掩码每次都与软件逐字节一致，但 HP 硬件路径仍使握手失败；现在 QUIC HP 默认软件 AES-128-ECB（`PRISM_SEC_HP_HW=1` 可显式开启硬件诊断），P0 QUIC 载荷 AES-GCM、P1 kTLS、P3 DIRECT、P4 套件偏好继续保持硬件优先

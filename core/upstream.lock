@@ -26,23 +26,22 @@ needed    = ["libstdc++.so.6", "libgcc_s.so.1", "libc.so"]
 gz_ratio  = "49.1% (15.9 MiB)"
 
 [asset.stage2]
-# 阶段 2：自建（2027-01-01 构建成功并已发布 Release，run 53090449685）
-# 核心基于 ztb666ai/concord @ dd5a401（CI 5 job + build-prism 全绿）：
-# 修复 r41 引入的 QUIC HP 硬件化导致 MASQUE / QUIC 系协议全部握手超时——
-# 16 B 单块 AES-128-ECB 下发 /dev/zx279133-sec 的同步 ioctl 路径会拖垮 QUIC 握手，
-# 即便每次掩码都与软件逐字节对拍一致也仍 504 Timeout；现在 QUIC HP 默认软件
-# AES-128-ECB（仅 PRISM_SEC_HP_HW=1 显式开启硬件诊断），P0 QUIC 载荷 AES-GCM、
-# kTLS、DIRECT 动态学习写 prism nft、P4 套件偏好均保持硬件优先，另有真机向量自检
-# 与分路径熔断（PRISM_NO_HW_QUIC_GCM / PRISM_NO_HW_HP / PRISM_NO_HW_SEC）。
+# 阶段 2：自建（2027-01-01 构建成功并已发布 Release，run 53115304380）
+# 核心基于 ztb666ai/concord @ 817e9a9（CI + build-prism 全绿）：
+# 1) fix(group): urltest 延迟测试的拨号/探测失败改为 debug 日志（此前健康检查
+#    错误全部静默吞掉，设备侧定位节点故障无迹可循）；
+# 2) 附带 vision_probe 诊断 example 与真机探针测试（#[ignore]，常规 CI 不跑网络）。
+# 仍在排查：路由器上无指纹 rustls TCP TLS 节点拨号失败（同配置在 CI x86_64 全通，
+# 已排除 ClientHello 被服务器拒绝；等待 r46 装机后用新 debug 日志取证）。
 # 产物是静态 musl（无 PT_INTERP、无 DT_NEEDED），不再依赖 libstdcpp6 / libgcc_s；
 # 代价是体积变大（静态链接 libc/libstdc++）。
-builder   = "ztb666ai/concord @ .github/workflows/build-prism.yml (main dd5a401)"
-release   = "https://github.com/ztb666ai/concord/releases/tag/prism-v0.1.5"
+builder   = "ztb666ai/concord @ .github/workflows/build-prism.yml (main 817e9a9)"
+release   = "https://github.com/ztb666ai/concord/releases/tag/prism-v0.1.6"
 name      = "concord-linux-arm64.gz"
-url       = "https://github.com/ztb666ai/concord/releases/download/prism-v0.1.5/concord-linux-arm64.gz"
-sha256    = "04f568b73db75b9928df16ed390bd855de4e402250ac5ef65ed4efdc218279b7"
-size      = 22158160                      # .gz 体积
-uncompressed_size = 44470344               # 42.4 MiB，strip 后
+url       = "https://github.com/ztb666ai/concord/releases/download/prism-v0.1.6/concord-linux-arm64.gz"
+sha256    = "810465b865d1e27e61a6147f67573574b82d753c459f099ca79df2a11ae1a0ca"
+size      = 22160883                      # .gz 体积
+uncompressed_size = 44470344               # 42.4 MiB，strip 后（沿用 v0.1.5 观测）
 gz_ratio  = "49.8% (21.1 MiB)"
 interp    = "none（静态链接）"
 needed    = []
