@@ -91,9 +91,12 @@ jobs:
       - name: 取上游包源码并打补丁
         run: |
           set -eu
-          git clone --depth 1 --filter=blob:none --sparse \
-            -b master https://github.com/fxfall/ZWRT /tmp/zwrt
+          # pin 上游提交：补丁栈按该提交重新基线，上游漂移会导致构建随机失败；
+          # 升级时在本地稀疏树上重放补丁栈验证后更新此 SHA
+          git clone --filter=blob:none --sparse \
+            https://github.com/fxfall/ZWRT /tmp/zwrt
           cd /tmp/zwrt
+          git checkout -q 64c064e522821aaaf2d37d682b63372a13f0cba4
           git sparse-checkout set package/fxfall/luci-app-prism
           for p in "$GITHUB_WORKSPACE"/prism/patches/0*.patch; do
             echo "==> apply $(basename "$p")"
