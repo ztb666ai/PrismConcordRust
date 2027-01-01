@@ -47,7 +47,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: /tmp/concord
-          key: concord-stage2-810465b8
+          key: concord-stage2-9e6fcc7a
 
       - name: 准备 zig cc 交叉编译工具链
         run: |

@@ -3,6 +3,28 @@
 本项目（Prism / Concord，仅面向 OpenWrt / ZWRT aarch64-musl）安装包与内置 concord 核心的变更记录。
 安装包版本形如 `v2.0.0-rNN-concord`（包内文件 `luci-app-prism-2.0.0-rNN.apk`），内置核心由 `ztb666ai/concord` 的 `prism-vX.Y.Z` Release 提供。
 
+## v2.0.0-r45-concord — 2027-01-01
+
+内置核心：`ztb666ai/concord prism-v0.1.7`（commit `aec400b`，`build-prism` run `53161367153`）。
+
+### 核心（concord）
+
+- **P3 动态直连学习补齐 NPU 一侧**：`crates/proxy/src/direct_offload.rs` 在 `nft` 写入
+  `inet prism @dynamic_direct_v4/v6` 成功后，把同一批已学习 IP 通过
+  `/usr/libexec/prism/prism-mem direct-add --ttl 1800 <ip...>` 写入 NPU TUN v2
+  `tun_direct_ht`（`0x0e DirectBatch`）。ZX279132（`/dev/nnp`，magic 'V'）与
+  ZX279133（`/dev/zx279133-ctl`，magic 'N'）的差异由 `prism-mem` 补丁 0010
+  统一处理，Concord 只依赖 `direct-add` CLI，不感知内核 UABI；工具不存在或
+  ioctl 失败只记 debug 日志，`nft` 直连与已建立连接不受影响。
+
+### 安装包 / 锁文件（prism）
+
+- `core/upstream.lock [asset.stage2]` 升级到 `prism-v0.1.7`（gz 22,162,111 B，
+  sha256 `9e6fcc7a93c72667f269ba38c7924b8250c29d8ea362afb6f548ce7535a1a5c7`，
+  解压 44,470,408 B），`build-apk.yml` 缓存键同步为 `concord-stage2-9e6fcc7a`，
+  `VER="2.0.0-r45"`。
+- 升包后需 `/etc/init.d/prism restart`（apk upgrade 路径不执行 post-install）。
+
 ## v2.0.0-r44-concord — 2027-01-01
 
 内置核心：`ztb666ai/concord prism-v0.1.5`（commit `dd5a401`，`build-prism` run `53090449685`；CI 5 job 全绿）。
