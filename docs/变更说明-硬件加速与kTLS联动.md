@@ -1,6 +1,7 @@
 # 变更说明：Prism / Concord 硬件加速（SEC + kTLS + 动态直连）
 
 > 日期：2026-12-31
+> 更正（2027-01-01）：本文中“P1 为纯软件 kTLS”的表述不准确——`TlsTxDevice=0` 仅指未走 `tls_device` 网卡卸载；内核 `tls_sw` 的 `gcm(aes)` 经 CryptoAPI 选到 `gcm-aes-zx279133`（SEC 硬件）。以 `docs/当前能力与未来优化方向.md` 为准。
 > 涉及仓库：`ztb666ai/concord`、`ztb666ai/PrismConcordRust`
 > 目标平台：**仅 OpenWrt / ZWRT（aarch64 Linux + musl，中兴 ZX279133 / `/dev/zx279133-sec`）**；Android / Windows / macOS 不是目标平台，相关 CI job 已移除
 > 目标设备：ZWRT 25.12-SNAPSHOT-261231-0833 / `zte/zx279132`（aarch64，398 MiB，内核 7.3.10，`/dev/zx279133-sec`）
