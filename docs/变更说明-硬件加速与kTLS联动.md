@@ -110,14 +110,14 @@
 - **P1 kTLS 实证**：`CONCORD_KTLS=1` 下 `/proc/net/tls_stat` 的 `TlsTxSw`/`TlsRxSw` 由 0 → 35，`TlsDecryptError=0`，`TlsTxDevice=0`（内核软件 kTLS，尚未启用设备卸载）
 - **联动闭环**：装机新 APK 并删除手工 `concord_env` 后，仅靠 `ktls_tx=1` 即自动获得 `CONCORD_KTLS=1`
 - **稳定性**：核心 State S、CPU 0%、VmRSS 约 31 MiB、5 线程；TUN / FW4 / NPU ZFP4 TUN v2 均正常
-- r41（内置 `prism-v0.1.3`，含 P4/kTLS 整记录写/HP 硬件化/上游同步）已发布 `v2.0.0-r41-concord`；r42（`v2.0.0-r42-concord`，核心不变）修复「打开控制面板」空白页并已装机重启，真机运行 `Concord 0.1.3`；以上硬件真机数据仍来自 r40 / `prism-v0.1.2`；r43（核心 `prism-v0.1.4`）修复 DIRECT 动态直连学习（P3），真机已验证 `dynamic_direct_v4/v6` 生效；r44（核心 `prism-v0.1.5`，`dd5a401`）修复 MASQUE / QUIC 系全部握手超时：真机全量对拍（每次 HP 掩码与软件逐字节比对）证明硬件 ECB 算法正确但 HP 走 SEC 同步 ioctl 仍致 504 Timeout，故 HP 默认软件 AES-128-ECB、P0 GCM/kTLS/DIRECT 保持硬件优先，MASQUE 10/10 + IPv6 8/8 节点已恢复（144–170 ms 为主）；P4/HP/kTLS 吞吐复测仍待做
+- r41（内置 `prism-v0.1.3`，含 P4/kTLS 整记录写/HP 硬件化/上游同步）已发布 `v2.0.0-r41-concord`；r42（`v2.0.0-r42-concord`，核心不变）修复「打开控制面板」空白页并已装机重启，真机运行 `Concord 0.1.3`；以上硬件真机数据仍来自 r40 / `prism-v0.1.2`；r43（核心 `prism-v0.1.4`）修复 DIRECT 动态直连学习（P3），真机已验证 `dynamic_direct_v4/v6` 生效；r44（核心 `prism-v0.1.5`，`dd5a401`）修复 MASQUE / QUIC 系全部握手超时：真机全量对拍（每次 HP 掩码与软件逐字节比对）证明硬件 ECB 算法正确但 HP 走 SEC 同步 ioctl 仍致 504 Timeout，故 HP 默认软件 AES-128-ECB、P0 GCM/kTLS/DIRECT 保持硬件优先，MASQUE 10/10 + IPv6 8/8 节点已恢复（144–170 ms 为主）；r44 APK 已装机，并完成 P4 抓包 / kTLS 握手实证：49 个 `client-fingerprint: chrome` 的 Vless 走 BoringSSL，绕过 P4 与 kTLS，无指纹 rustls 节点则 kTLS 命中（`TlsTxSw/RxSw +8`、零错误），详见 `docs/当前能力与未来优化方向.md`；kTLS 大记录吞吐压测仍待把规则指向无指纹节点后补做
 
 ---
 
 ## 五、已知限制与后续
 
 1. kTLS 当前走软件路径（`TlsTxDevice=0`）；整记录写与 KeyUpdate 快速失败已修复，但 `close_notify` 语义、大文件上下行压测与内核 `CONFIG_TLS_DEVICE` / `tls_device` 注册能力仍待验证。
-2. P0 头部保护已搬 SEC AES-128-ECB（硬件失败回退软件）；`IOC_SUBMIT_BATCH` 64 包合批与 `MIN_HW_BYTES=128` 阈值尚未启用，需结合真实吞吐与 CPU 占用再评估。
+2. P0 头部保护自 r44 起默认软件 AES-128-ECB（硬件实现保留，`PRISM_SEC_HP_HW=1` 诊断开启）；`IOC_SUBMIT_BATCH` 64 包合批与 `MIN_HW_BYTES=128` 阈值尚未启用，需结合真实吞吐与 CPU 占用再评估。
 3. P3 只写 nft 集合；`dynamic_direct_v4/v6` 元素增长、`PRISM_NO_HW_SEC=1` 与 kTLS 开/关的吞吐 A/B 待补；首包 NPU 卸载（`0x0e DirectBatch`）未联动。
 4. SEC `pd1_hw_fifo` 的 `err` 计数缓增（9→16→23）已定位：驱动 `257-crypto-zx279133-ipsec.patch` 中 `err` 即 `pd1_errors`，仅在 `zx_pd1_complete_one_locked` 收到 `hw_err != 0` 时递增；`zx_decode_pd_status` 将 ICV 校验失败记为 `-EBADMSG`，加密方向会归零，因此主要是解密方向 GCM tag 校验失败（公网非法/过期 QUIC 包），`concord-sec` 映射为 `DecryptError` 丢弃。实测后续 +30 ops 与 63 次 kTLS 握手期间 `err` 未增长，属预期行为，无需修复。
 5. CI 回归闸门（`c39bd0c` 已精简，`df29cc11` 全绿）：目标平台仅 OpenWrt / ZWRT（aarch64 Linux + musl），已移除 Android / Windows / macOS job 与 NDK action，`build-prism.yml` 在每次 PR / main push 构建 `aarch64-unknown-linux-musl`；netstack 2 个 `link did not settle` 基线用例已由上游 `e47edaa7` 修复，`Test` job 全绿。

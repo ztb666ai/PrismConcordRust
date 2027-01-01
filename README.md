@@ -126,6 +126,12 @@ profile 侧的保守优化可复用 `prism/scripts/optimize-profile.py <in.yaml>
       AES-128-ECB，P0 GCM / P1 kTLS / P3 DIRECT 保持硬件优先；新增真机向量自检与分路径熔断），
       真机验证 MASQUE 10/10 + IPv6 8/8 节点恢复（144–170 ms 为主），发布 `v2.0.0-r44-concord`
 
+## 能力与路线文档
+
+- `docs/当前能力与未来优化方向.md`：r44 能力矩阵、真机实测证据、BoringSSL 指纹伪装路径的能力边界与后续优化优先级
+- `docs/完成说明与后续待办.md`：r40–r44 完整变更时间线与剩余待办
+- `scripts/device-acceptance.sh`：核心 / APK 升级后的一键只读真机验收（`PROBE_MASQUE=3` 附带节点抽样）
+
 ## 非目标
 
 - 不 fork ZWRT 主仓库（走 overlay / 补丁方式接入其构建）。
