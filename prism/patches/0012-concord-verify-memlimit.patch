@@ -11,7 +11,7 @@ index 5c4195a..76cddb7 100644
  	option singbox_github_repo 'v62p7w24s9-pixel/sing-box-zte'
  	option github_channel 'stable'
 diff --git a/root/usr/libexec/prism/prism-ctl b/root/usr/libexec/prism/prism-ctl
-index 952e5e1..da2124f 100644
+index 0ae9968..552be81 100755
 --- a/root/usr/libexec/prism/prism-ctl
 +++ b/root/usr/libexec/prism/prism-ctl
 @@ -164,11 +164,14 @@ probe_core_version() {
@@ -34,7 +34,7 @@ index 952e5e1..da2124f 100644
  			else
  				out=""
  			fi
-@@ -4282,7 +4285,7 @@ cmd_apply_profile() {
+@@ -4373,7 +4376,7 @@ cmd_apply_profile() {
  
  cmd_validate_profile() {
  	load_uci_cfg
@@ -43,7 +43,7 @@ index 952e5e1..da2124f 100644
  	if ! target_path="$(safe_profile_target_path "$req_path")"; then
  		[ -n "$stage_src" ] && rm -f "$stage_src" 2>/dev/null || true
  		json_error "invalid profile path"
-@@ -4365,12 +4368,13 @@ cmd_validate_profile() {
+@@ -4456,12 +4459,13 @@ cmd_validate_profile() {
  			json_error "YAML structure check failed: missing proxies/rules keys"
  			return 1
  		fi
@@ -59,7 +59,7 @@ index 952e5e1..da2124f 100644
  			json_dump
  			echo ""
  			return 0
-@@ -4390,12 +4394,17 @@ cmd_validate_profile() {
+@@ -4481,12 +4485,17 @@ cmd_validate_profile() {
  		fi
  		write_runtime_yaml_to "$src_file" "$test_dir/config.yaml" 0
  		[ "$cleanup_stage" -eq 1 ] && rm -f "$stage_src" 2>/dev/null || true
@@ -83,7 +83,7 @@ index 952e5e1..da2124f 100644
  		else
  			out="$(MIHOMO_NO_HW_SEC=1 "$core_bin" -t -d "$test_dir" -f "$test_dir/config.yaml" 2>&1)" || rc=$?
  		fi
-@@ -4984,7 +4993,12 @@ verify_and_stage_core_elf() {
+@@ -5075,7 +5084,12 @@ verify_and_stage_core_elf() {
  	# 同 detect_elf_core_type：concord 必须先探测，否则 -v 会阻塞在 stdin 上。
  	ver_out="$(MIHOMO_NO_HW_SEC=1 SINGBOX_NO_HW_SEC=1 PRISM_NO_HW_SEC=1 "$stage_bin" run -h 2>&1)" || ver_out=""
  	if printf '%s\n' "$ver_out" | grep -q 'Usage: concord'; then
@@ -97,7 +97,7 @@ index 952e5e1..da2124f 100644
  	else
  		ver_out="$(MIHOMO_NO_HW_SEC=1 SINGBOX_NO_HW_SEC=1 PRISM_NO_HW_SEC=1 "$stage_bin" -v 2>&1)" || ver_out=""
  		if [ -z "$ver_out" ] || printf '%s\n' "$ver_out" | grep -Eiq '(unknown flag|unknown shorthand|flag provided but not defined)'; then
-@@ -5005,6 +5019,16 @@ verify_and_stage_core_elf() {
+@@ -5096,6 +5110,16 @@ verify_and_stage_core_elf() {
  		STAGE_CORE_ERR="core type mismatch: target slot is Mihomo, but binary is sing-box"
  		return 1
  	fi
@@ -115,7 +115,7 @@ index 952e5e1..da2124f 100644
  	[ -n "$ver_line" ] || ver_line="$(printf '%s\n' "$ver_out" | head -n 1 || true)"
  	if [ -z "$ver_line" ]; then
 diff --git a/root/usr/libexec/prism/prism-run b/root/usr/libexec/prism/prism-run
-index 8e4d24a..887462c 100644
+index 8e4d24a..887462c 100755
 --- a/root/usr/libexec/prism/prism-run
 +++ b/root/usr/libexec/prism/prism-run
 @@ -54,7 +54,17 @@ elif [ "$CORE_TYPE" = "concord" ]; then

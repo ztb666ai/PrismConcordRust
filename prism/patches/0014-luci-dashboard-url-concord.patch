@@ -22,10 +22,10 @@ index 8fad190..54bae9f 100644
  		(ctrlSecret ? ('&secret=' + encodeURIComponent(ctrlSecret)) : '');
  	return 'http://' + hostPart + ':' + port + '/ui/' + query;
 diff --git a/htdocs/luci-static/resources/view/prism/service.js b/htdocs/luci-static/resources/view/prism/service.js
-index 6d8b270..d12cc92 100644
+index 7f78047..3e30438 100644
 --- a/htdocs/luci-static/resources/view/prism/service.js
 +++ b/htdocs/luci-static/resources/view/prism/service.js
-@@ -506,7 +506,7 @@ return view.extend({
+@@ -543,7 +543,7 @@ return view.extend({
  
  			var dashLink = E('a', {
  				'class': 'btn cbi-button cbi-button-action',

@@ -1,5 +1,5 @@
 diff --git a/root/etc/config/prism b/root/etc/config/prism
-index 67f37bd..98f298a 100644
+index 7aa7188..0a47a98 100644
 --- a/root/etc/config/prism
 +++ b/root/etc/config/prism
 @@ -7,6 +7,8 @@ config main 'config'

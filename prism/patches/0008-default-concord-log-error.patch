@@ -27,7 +27,7 @@ index a898c87..7f78047 100644
  		return m.render().then(function(formEl) {
  			return E('div', {}, [ statusTableWrap, formEl ]);
 diff --git a/root/etc/config/prism b/root/etc/config/prism
-index df2dbca..a864d84 100644
+index 1285f20..ee12a41 100644
 --- a/root/etc/config/prism
 +++ b/root/etc/config/prism
 @@ -1,8 +1,8 @@

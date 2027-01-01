@@ -1,9 +1,14 @@
-# 2027-01-01 重新基线：fxfall/ZWRT master 已吸收旧 0002/0004/0006/0007
-# （prism-ctl/prism-run 的 concord 支持、diag.js concord 选项、DNS 默认 CN），
-# 这四个补丁已删除；0005/0008/0009 按新上游行号与上下文重新生成。
+# 2027-01-01 三次重新基线：上游 fxfall/ZWRT master 演进（10d1080f / 071fe86e），
+# prism-ctl/prism-run/diag.js/config 上下文漂移；15 个补丁全部基于 64c064e5
+# 用顺序重放器重新生成（CI 的 git apply --directory 方式全量验证通过）。
+# 注意上游 master 至今不含 concord 支持，全部 concord 改动都由本补丁栈提供。
 0001-config-add-concord-core-type.patch
+0002-prism-ctl-concord-core.patch
 0003-initd-concord-core.patch
+0004-prism-run-concord-launcher.patch
 0005-luci-service-js-concord-option.patch
+0006-luci-diag-js-concord.patch
+0007-dns-default-cn.patch
 0008-default-concord-log-error.patch
 0009-luci-async-ui-download.patch
 0010-prism-mem-nnp-tun-v2.patch

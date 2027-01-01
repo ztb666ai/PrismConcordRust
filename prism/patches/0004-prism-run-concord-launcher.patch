@@ -1,0 +1,41 @@
+diff --git a/root/usr/libexec/prism/prism-run b/root/usr/libexec/prism/prism-run
+index ce1d2f9..8e4d24a 100755
+--- a/root/usr/libexec/prism/prism-run
++++ b/root/usr/libexec/prism/prism-run
+@@ -25,6 +25,36 @@ trap 'forward_stop' TERM INT
+ 
+ if [ "$CORE_TYPE" = "singbox" ]; then
+ 	"$CORE_BIN" run -D "$RUNTIME_DIR" -c "$RUNTIME_DIR/config.json" --disable-color &
++elif [ "$CORE_TYPE" = "concord" ]; then
++	# Concord 把 profile 复制到 <home>/config.yaml 并独占它（SIGHUP 重新读取），
++	# 因此给它独立 home，避免与 mihomo 的 cache.db/providers 互相踩踏。
++	# 面板目录必须在 home 内：external-ui 只接受 home 下的相对路径。
++	CONCORD_HOME="$RUNTIME_DIR/concord"
++	mkdir -p "$CONCORD_HOME"
++	# 面板可能落在 storage_dir（默认 /etc/prism/ui）或 runtime 下，优先前者。
++	CONCORD_UI="$(uci -q get prism.config.storage_dir 2>/dev/null || echo /etc/prism)/ui"
++	[ -d "$CONCORD_UI" ] || CONCORD_UI="$RUNTIME_DIR/ui"
++	if [ -d "$CONCORD_UI" ]; then
++		# concord 的 external-ui 校验会拒绝符号链接（path crosses a symlink: ui），
++		# 必须放真实目录；面板只有几 MB，放 tmpfs 可以接受。
++		rm -rf "$CONCORD_HOME/ui"
++		cp -a "$CONCORD_UI" "$CONCORD_HOME/ui"
++		# 面板（metacubexd）默认后端是 127.0.0.1，从别的机器打开会连不上；
++		# 这里改成跟随当前访问地址，用户不必手工填路由器 IP。
++		CTRL_PORT="$(uci -q get prism.config.ctrl_port 2>/dev/null || echo 9090)"
++		printf '%s\n' \
++			"window.__METACUBEXD_CONFIG__ = {" \
++			"  defaultBackendURL: window.location.protocol + '//' + window.location.hostname + ':${CTRL_PORT}'," \
++			"  githubToken: ''," \
++			"}" > "$CONCORD_HOME/ui/config.js"
++	fi
++	# 生成的配置里 rule-providers 用 "./xxx.mrs" 相对路径，concord 以 home 为基准解析；
++	# 与 external-ui 一样，它不接受指向 home 外的符号链接，所以复制真实文件。
++	GEO_DIR="$(uci -q get prism.config.storage_dir 2>/dev/null || echo /etc/prism)/geodata"
++	for _f in geosite-cn.mrs geoip-cn.srs geosite-cn.srs GeoSite.dat geoip.dat geoip.metadb; do
++		[ -f "$GEO_DIR/$_f" ] && cp -f "$GEO_DIR/$_f" "$CONCORD_HOME/$_f"
++	done
++	"$CORE_BIN" run -d "$CONCORD_HOME" -c "$RUNTIME_DIR/config.yaml" &
+ else
+ 	"$CORE_BIN" -d "$RUNTIME_DIR" -f "$RUNTIME_DIR/config.yaml" &
+ fi

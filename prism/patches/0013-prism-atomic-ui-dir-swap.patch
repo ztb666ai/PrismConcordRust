@@ -1,8 +1,8 @@
 diff --git a/root/usr/libexec/prism/prism-ctl b/root/usr/libexec/prism/prism-ctl
-index da2124f..ef44172 100644
+index 552be81..6dac87c 100755
 --- a/root/usr/libexec/prism/prism-ctl
 +++ b/root/usr/libexec/prism/prism-ctl
-@@ -5674,14 +5674,26 @@ extract_ui_archive() {
+@@ -5765,14 +5765,26 @@ extract_ui_archive() {
  	fi
  
  	strip_ui_fonts "$src_dir"
@@ -36,7 +36,7 @@ index da2124f..ef44172 100644
  }
  
 diff --git a/root/usr/libexec/prism/prism-run b/root/usr/libexec/prism/prism-run
-index 887462c..7fa1d90 100644
+index 887462c..7fa1d90 100755
 --- a/root/usr/libexec/prism/prism-run
 +++ b/root/usr/libexec/prism/prism-run
 @@ -37,16 +37,32 @@ elif [ "$CORE_TYPE" = "concord" ]; then

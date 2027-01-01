@@ -1,8 +1,8 @@
 diff --git a/root/usr/libexec/prism/prism-ctl b/root/usr/libexec/prism/prism-ctl
-index ef44172..de319bd 100644
+index 6dac87c..650bc63 100755
 --- a/root/usr/libexec/prism/prism-ctl
 +++ b/root/usr/libexec/prism/prism-ctl
-@@ -2126,7 +2126,12 @@ geodata-mode: ${EFF_GEODATA_MODE}
+@@ -2207,7 +2207,12 @@ geodata-mode: ${EFF_GEODATA_MODE}
  geodata-loader: memconservative
  external-controller: 0.0.0.0:${CFG_CTRL_PORT}
  external-ui: ui

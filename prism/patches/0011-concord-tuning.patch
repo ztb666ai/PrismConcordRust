@@ -12,7 +12,7 @@ index ee12a41..5c4195a 100644
  	option singbox_github_repo 'v62p7w24s9-pixel/sing-box-zte'
  	option github_channel 'stable'
 diff --git a/root/etc/init.d/prism b/root/etc/init.d/prism
-index c7bec26..b1b4b02 100644
+index c7bec26..0031527 100755
 --- a/root/etc/init.d/prism
 +++ b/root/etc/init.d/prism
 @@ -198,6 +198,12 @@ boot() {

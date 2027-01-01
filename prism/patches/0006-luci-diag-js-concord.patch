@@ -1,0 +1,90 @@
+diff --git a/htdocs/luci-static/resources/view/prism/diag.js b/htdocs/luci-static/resources/view/prism/diag.js
+index 1b3790a..0cf69f3 100644
+--- a/htdocs/luci-static/resources/view/prism/diag.js
++++ b/htdocs/luci-static/resources/view/prism/diag.js
+@@ -35,13 +35,15 @@ return view.extend({
+ 		var maintTargetCore = getActiveCoreType(latestSt);
+ 
+ 		var getRepoForCoreType = function(ct) {
++			if (ct === 'concord')
++				return uci.get('prism', 'config', 'concord_github_repo') || '';
+ 			if (ct === 'singbox')
+ 				return uci.get('prism', 'config', 'singbox_github_repo') || 'v62p7w24s9-pixel/sing-box-zte';
+ 			return uci.get('prism', 'config', 'github_repo') || 'v62p7w24s9-pixel/mihomo-zte';
+ 		};
+ 
+ 		var coreTypeDisplay = function(ct) {
+-			return (ct === 'singbox') ? 'sing-box' : 'Mihomo';
++			return (ct === 'singbox') ? 'sing-box' : ((ct === 'concord') ? 'Concord' : 'Mihomo');
+ 		};
+ 
+ 		var coreFileInput = E('input', {
+@@ -104,7 +106,7 @@ return view.extend({
+ 						var ok = (ds.state === 'done' && ds.ok !== false);
+ 						var activeCt = getActiveCoreType(stNow);
+ 						var verStr = ds.version || ds.remote_version ||
+-							((targetCt === 'singbox') ? (stNow && stNow.singbox_version) : (stNow && stNow.mihomo_version)) ||
++							((targetCt === 'singbox') ? (stNow && stNow.singbox_version) : ((targetCt === 'concord') ? (stNow && stNow.concord_version) : (stNow && stNow.mihomo_version))) ||
+ 							(stNow && stNow.core_version) || 'latest';
+ 						api.showResultModal(
+ 							ok ? (targetLabel + _(' 核心更新完成')) : (targetLabel + _(' 核心下载失败')),
+@@ -147,7 +149,7 @@ return view.extend({
+ 					var detectedType = (inst && inst.core_type) || getActiveCoreType(stNow);
+ 					var detectedLabel = coreTypeDisplay(detectedType);
+ 					var activeCt = getActiveCoreType(stNow);
+-					if (ok && (detectedType === 'singbox' || detectedType === 'mihomo'))
++					if (ok && (detectedType === 'singbox' || detectedType === 'mihomo' || detectedType === 'concord'))
+ 						maintTargetCore = detectedType;
+ 					api.showResultModal(
+ 						ok ? _('本地核心安装成功') : _('本地核心安装失败'),
+@@ -159,7 +161,7 @@ return view.extend({
+ 							   (inst.restarted
+ 									? _('（运行中服务已平滑热重启）')
+ 									: (detectedType !== activeCt ? _('（已预装至备用内核槽位，可在“服务与概览”中一键热切换）') : '')))
+-							: ((inst && inst.error) || _('请确认上传了有效的 Mihomo 或 sing-box Linux arm64 (aarch64) 二进制或 .gz / .tar.gz 压缩包。'))
++							: _('请确认上传了有效的 Mihomo / sing-box / Concord Linux arm64 (aarch64) 二进制或 .gz / .tar.gz 压缩包。')
+ 					);
+ 				});
+ 			}).catch(function(err) {
+@@ -176,6 +178,9 @@ return view.extend({
+ 			var sbBin = st.singbox_bin || uci.get('prism', 'config', 'singbox_core_path') || '/etc/prism/core/sing-box';
+ 			var sbVer = st.singbox_version || ((activeCt === 'singbox') ? st.core_version : '') || '';
+ 			var sbBytes = Number(st.singbox_bytes != null ? st.singbox_bytes : ((activeCt === 'singbox') ? st.core_bytes : 0)) || 0;
++			var cdBin = st.concord_bin || uci.get('prism', 'config', 'concord_core_path') || '/etc/prism/core/concord';
++			var cdVer = st.concord_version || ((activeCt === 'concord') ? st.core_version : '') || '';
++			var cdBytes = Number(st.concord_bytes != null ? st.concord_bytes : ((activeCt === 'concord') ? st.core_bytes : 0)) || 0;
+ 
+ 			var targetSelect = E('select', {
+ 				'class': 'cbi-input-select',
+@@ -191,7 +196,11 @@ return view.extend({
+ 				E('option', {
+ 					'value': 'singbox',
+ 					'selected': (maintTargetCore === 'singbox') ? 'selected' : null
+-				}, _('目标：sing-box 内核') + (activeCt === 'singbox' ? _(' (当前激活)') : ''))
++				}, _('目标：sing-box 内核') + (activeCt === 'singbox' ? _(' (当前激活)') : '')),
++				E('option', {
++					'value': 'concord',
++					'selected': (maintTargetCore === 'concord') ? 'selected' : null
++				}, _('目标：Concord 内核') + (activeCt === 'concord' ? _(' (当前激活)') : ''))
+ 			]);
+ 
+ 			return E('div', { 'class': 'cbi-section' }, [
+@@ -222,6 +231,18 @@ return view.extend({
+ 							E('span', {}, sbBin + (sbBytes > 0 ? (_('（') + api.formatBytes(sbBytes) + _('）')) : ''))
+ 						])
+ 					]),
++					E('tr', { 'class': 'tr' }, [
++						E('td', { 'class': 'td left' }, E('strong', {}, _('Concord 引擎二进制'))),
++						E('td', { 'class': 'td left' }, [
++							activeCt === 'concord'
++								? api.badge('info', _('当前激活'))
++								: api.badge('neutral', _('备用槽位')),
++							cdVer
++								? api.badge('success', cdVer)
++								: api.badge('warning', _('尚未安装 Concord')),
++							E('span', {}, cdBin + (cdBytes > 0 ? (_('（') + api.formatBytes(cdBytes) + _('）')) : ''))
++						])
++					]),
+ 					E('tr', { 'class': 'tr' }, [
+ 						E('td', { 'class': 'td left' }, E('strong', {}, _('外部控制面板 UI'))),
+ 						E('td', { 'class': 'td left' }, [
