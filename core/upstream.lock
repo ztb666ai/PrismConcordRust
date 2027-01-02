@@ -26,23 +26,31 @@ needed    = ["libstdc++.so.6", "libgcc_s.so.1", "libc.so"]
 gz_ratio  = "49.1% (15.9 MiB)"
 
 [asset.stage2]
-# 阶段 2：自建（2027-01-01 构建成功并已发布 Release，build-prism run 53161367153）
-# 核心基于 ztb666ai/concord @ aec400b（基于 817e9a9）：
-# 1) fix(proxy): P3 动态直连学习同时通过 prism-mem direct-add 写入 NPU
-#    TUN v2 tun_direct_ht（0x0e DirectBatch），ZX279132 'V' / ZX279133 'N'
-#    的 ioctl 差异由 prism-mem（补丁 0010）处理，Concord 只依赖 CLI；
-#    工具缺失或 ioctl 失败仅 debug 日志，nft 一侧不受影响；
-# 2) 沿用 817e9a9 的 urltest 拨号/探测失败 debug 日志与 vision_probe 诊断 example。
+# 阶段 2：自建（2027-01-02 构建成功并已发布 Release，build-prism run 53321089670）
+# 核心基于 ztb666ai/concord @ 4a749428：在 prism-v0.1.7（aec400b）基础上
+# 同步 concord-net/concord main 6e7e57e 的 23 个提交（合并基线 c6d556a），
+# 保留全部 Prism/ZX279133 定制（P0 QUIC GCM → SEC、P1 kTLS、P3 DIRECT
+# 动态学习与 NPU tun_direct_ht offload、P4 AES-GCM 套件偏好、QUIC HP 默认软件）。
+# 上游同步中影响 Prism 的变更：
+# 1) fix(tun): Linux 打开持久单队列 TUN 设备（cb05bb2）；
+# 2) fix(config): REALITY 默认保留后量子 key share（f49a59a）；
+# 3) fix(config): 配置键精确拼写优先于别名（8cec97f）；
+# 4) feat(dns): debug 级逐条记录 DNS 查询（851acb3）；
+# 5) feat(rules): PROTOCOL 按流实际承载匹配（3acf40a）；
+# 6) refactor(transport): 去重 sing-mux / XHTTP（9642aed）；
+# 7) API 连接观察可选仅返回计数器、proxy.states 仅返回最新结果等。
+# 另修复 fork 自带 vision_probe 诊断例子的 rustfmt/clippy 与 tunables 依据登记，
+# 使 ci 的 Lint / Release build / Interop / Vendored crates 全部通过。
 # 产物是静态 musl（无 PT_INTERP、无 DT_NEEDED），不再依赖 libstdcpp6 / libgcc_s；
 # 代价是体积变大（静态链接 libc/libstdc++）。
-builder   = "ztb666ai/concord @ .github/workflows/build-prism.yml (main aec400b)"
-release   = "https://github.com/ztb666ai/concord/releases/tag/prism-v0.1.7"
+builder   = "ztb666ai/concord @ .github/workflows/build-prism.yml (main 4a749428)"
+release   = "https://github.com/ztb666ai/concord/releases/tag/prism-v0.1.8"
 name      = "concord-linux-arm64.gz"
-url       = "https://github.com/ztb666ai/concord/releases/download/prism-v0.1.7/concord-linux-arm64.gz"
-sha256    = "9e6fcc7a93c72667f269ba38c7924b8250c29d8ea362afb6f548ce7535a1a5c7"
-size      = 22162111                      # .gz 体积
-uncompressed_size = 44470408               # 42.4 MiB，strip 后
-gz_ratio  = "49.8% (21.1 MiB)"
+url       = "https://github.com/ztb666ai/concord/releases/download/prism-v0.1.8/concord-linux-arm64.gz"
+sha256    = "e727b79e45715a2619153c574296de9ba7ae48fdd0a33474a649724e860165f6"
+size      = 23300345                      # .gz 体积
+uncompressed_size = 46895768               # 44.7 MiB，strip 后
+gz_ratio  = "49.7% (22.2 MiB)"
 interp    = "none（静态链接）"
 needed    = []
 command   = "cargo run --locked -p xtask -- dist --target aarch64-unknown-linux-musl"

@@ -3,6 +3,29 @@
 本项目（Prism / Concord，仅面向 OpenWrt / ZWRT aarch64-musl）安装包与内置 concord 核心的变更记录。
 安装包版本形如 `v2.0.0-rNN-concord`（包内文件 `luci-app-prism-2.0.0-rNN.apk`），内置核心由 `ztb666ai/concord` 的 `prism-vX.Y.Z` Release 提供。
 
+## v2.0.0-r47-concord — 2027-01-02
+
+内置核心：`ztb666ai/concord prism-v0.1.8`（main `4a749428`，合并 `concord-net/concord` `6e7e57e`，`build-prism` run `53321089670`）。
+
+### 核心（concord）
+
+- 从 `prism-v0.1.7`（`aec400b`）同步上游 `concord-net/concord` 23 个提交（合并基线 `c6d556a` → `6e7e57e`），仅 2 处合并冲突：`crates/tls/src/policy.rs`（保留 P4 AES-GCM 套件偏好与 `sec_quic::wrap_provider`，合入上游 `any_cert_name` / `verify_path` 签名）和 `.github/workflows/platforms.yaml`（保留 OpenWrt-only CI，丢弃上游 Android/Windows 矩阵）。
+- 与 Prism 相关的上游变更：
+  - `cb05bb2` `fix(tun)`: Linux 打开持久单队列 TUN 设备；
+  - `f49a59a` `fix(config)`: REALITY 默认保留后量子 key share；
+  - `8cec97f` `fix(config)`: 配置键精确拼写优先于变体；
+  - `851acb3` `feat(dns)`: debug 级逐条记录 DNS 查询；
+  - `3acf40a` `feat(rules)`: `PROTOCOL` 按流实际承载匹配；
+  - `9642aed` `refactor(transport)`: 去除重复的 sing-mux / XHTTP 实现；
+  - API 连接观察可选仅返回计数器、`proxy.states` 仅返回最新结果，以及 MITM/Tailscale/mesh/easytier 等上游改进。
+- fork 定制全部保留：P0 QUIC AES-GCM → `/dev/zx279133-sec`、P1 kTLS、P3 DIRECT 动态学习 + NPU `tun_direct_ht` offload、P4 AES-GCM 套件偏好、QUIC HP 默认软件 AES-128-ECB、OpenWrt-only CI 与 `build-prism`。
+- 修复 fork 自带 `vision_probe` / `vision_probe_real` 诊断代码的 rustfmt、clippy 与 `wire.md` 常量依据登记，使 `ci` 的 Lint（Check format / Clippy / doc / layers / schema / deny / fuzz）、Release build、Interop、Vendored crates 全部通过；`Test` 368/369 通过，唯一失败为上游 `concord-tailscale` 的 `the_first_packet_reaches_a_relay_that_was_down_for_long`（CI 上 5.7 s > 4 s 断言，OpenWrt/Prism 未使用该模块）。
+
+### 安装包 / 锁文件（prism）
+
+- `core/upstream.lock [asset.stage2]` 升级到 `prism-v0.1.8`（gz 23,300,345 B，sha256 `e727b79e45715a2619153c574296de9ba7ae48fdd0a33474a649724e860165f6`，解压 46,895,768 B），`build-apk.yml` 缓存键同步为 `concord-stage2-e727b79e`，`VER="2.0.0-r47"`。
+- 数据面模式（含 r46 新增的 `tproxy` 全协议模式）与硬件开关语义不变；升包后需 `/etc/init.d/prism restart`。
+
 ## v2.0.0-r46-concord — 2027-01-02
 
 内置核心不变：`ztb666ai/concord prism-v0.1.7`（commit `aec400b`）。

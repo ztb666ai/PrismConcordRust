@@ -94,8 +94,8 @@ profile 侧的保守优化可复用 `prism/scripts/optimize-profile.py <in.yaml>
 - [x] M1 上机验证：`core_type=concord`、`running=true`、`tun_up=true`、`api=200`，代理实测出口日本东京
 - [x] M2 面板：metacubexd 8.2 MB 装入 `/etc/prism/ui`，`/ui/` 返回 200
 - [x] CI 出包：`build-apk.yml` 约 90 秒完成（zig cc 交叉编译 + apk mkpkg + 空 rootfs 自检），
-      最新产物 `luci-app-prism-2.0.0-r44.apk`（24.6 MB）/ `luci-app-prism-full.tar.gz`（24.7 MB），
-      内置静态 concord `prism-v0.1.5`（42.4 MiB）与面板，无运行库依赖；见 Release `v2.0.0-r44-concord` 与 `CHANGELOG.md`
+      最新产物 `luci-app-prism-2.0.0-r47.apk`（约 25.1 MB）/ `luci-app-prism-full.tar.gz`（约 25.2 MB），
+      内置静态 concord `prism-v0.1.8`（44.7 MiB）与面板，无运行库依赖；见 Release `v2.0.0-r47-concord` 与 `CHANGELOG.md`
 - [x] 安装树完整：`prism-mem` 已交叉编译并部署（CI 必须在 .config 里选中包，否则 compile 静默跳过）
 - [x] 稳定性基线：12 分钟采样 RSS 42 MB ±1 MB、线程 3、系统可用内存稳定，无泄漏迹象
 - [x] 硬件加速利用评估：Prism 层（nft 旁路 + NPU TUN V2）+ fork 核心的 P0 QUIC→SEC、P1 kTLS、P3 动态直连已接入；
@@ -128,6 +128,10 @@ profile 侧的保守优化可复用 `prism/scripts/optimize-profile.py <in.yaml>
 - [x] r46 数据面扩展（核心仍为 `prism-v0.1.7`）：补丁 `0016` 新增第三项「TProxy 全协议模式 (TCP + UDP)」（UCI `dataplane_mode=tproxy`），
       TCP/UDP 均经 nftables TPROXY 直达 Concord `tproxy-port: 7893`（核心已内置 UDP TPROXY），跳过 TUN 与 NPU TUN 分流；
       ICMP 仍走 `prism0`、DNS 53 排除、`nft -c` 失败自动回落 `tun`。发布 `v2.0.0-r46-concord`（待真机 A/B）
+- [x] r47 核心升级为 `prism-v0.1.8`（`ztb666ai/concord @ 4a749428`）：合并 `concord-net/concord` 23 个提交（Linux 持久单队列 TUN、
+      REALITY 默认保留 PQ key share、配置键精确拼写优先、DNS debug 查询日志、PROTOCOL 按流匹配、sing-mux/XHTTP 去重等），
+      P0/P1/P3/P4 硬件路径与 r46 数据面模式（含 `tproxy`）全部保留；`ci` Lint / Release build / Interop / Vendored crates 全绿，
+      发布 `v2.0.0-r47-concord`
 
 ## 能力与路线文档
 

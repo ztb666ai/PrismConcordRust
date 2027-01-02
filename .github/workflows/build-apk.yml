@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: '填了就把产物发布成 GitHub Release（例如 v2.0.0-r46-concord）'
+        description: '填了就把产物发布成 GitHub Release（例如 v2.0.0-r47-concord）'
         required: false
         default: ''
 
@@ -47,7 +47,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: /tmp/concord
-          key: concord-stage2-9e6fcc7a
+          key: concord-stage2-e727b79e
 
       - name: 准备 zig cc 交叉编译工具链
         run: |
@@ -249,7 +249,7 @@ jobs:
           test -f out/tree/etc/prism/ui/index.html || { echo "ERROR: 面板未进入安装树"; exit 1; }
           du -sh out/tree/etc/prism/ui
 
-          VER="2.0.0-r46"
+          VER="2.0.0-r47"
           printf '%s\n' "${VER} (core ${CONCORD_NAME:-unknown})" \
             > out/tree/usr/libexec/prism/version
 
@@ -327,13 +327,20 @@ jobs:
           tag_name: ${{ inputs.release_tag }}
           name: ${{ inputs.release_tag }}
           body: |
-            luci-app-prism（concord 版）安装包 r46
+            luci-app-prism（concord 版）安装包 r47
 
             **方式一（推荐）**
-            `apk add --allow-untrusted luci-app-prism-2.0.0-r46.apk`
+            `apk add --allow-untrusted luci-app-prism-2.0.0-r47.apk`
 
             **方式二**
             `tar xzf luci-app-prism-full.tar.gz -C /` 然后 `/etc/init.d/prism restart`
+
+            ## r47 变更（核心升级：`ztb666ai/concord prism-v0.1.8`，main `4a749428`）
+            - **同步上游 `concord-net/concord` 23 个提交**（基线 `c6d556a` → `6e7e57e`），保留全部 Prism/ZX279133 硬件加速定制（P0 QUIC GCM → `/dev/zx279133-sec`、P1 kTLS、P3 DIRECT + NPU tun_direct_ht、P4 AES-GCM 套件偏好、QUIC HP 默认软件）。
+            - 影响 Prism 的上游修复与改进：Linux 持久单队列 TUN 设备（`cb05bb2`）、REALITY 默认保留后量子 key share（`f49a59a`）、配置键精确拼写优先（`8cec97f`）、DNS 查询 debug 日志（`851acb3`）、`PROTOCOL` 规则按流实际承载匹配（`3acf40a`）、sing-mux/XHTTP 去重（`9642aed`）、API 连接观察仅计数器与 `proxy.states` 最新结果等。
+            - 修复 fork 自带 `vision_probe` 诊断例子的 rustfmt/clippy 与常量依据登记；`ci` 的 Lint / Release build / Interop / Vendored crates 全绿，`build-prism` aarch64-musl 核心构建通过（`Test` 仅上游 `concord-tailscale` 的 `the_first_packet_reaches_a_relay_that_was_down_for_long` 4 s 时序断言在 CI 上 5.7 s 失败，与 OpenWrt/Prism 无关）。
+            - 产物 `concord-linux-arm64.gz`：23,300,345 B，sha256 `e727b79e45715a2619153c574296de9ba7ae48fdd0a33474a649724e860165f6`，解压 46,895,768 B（静态 musl + jemalloc，4 KiB 页，无 PT_INTERP / DT_NEEDED）。`core/upstream.lock [asset.stage2]` 与构建缓存键 `concord-stage2-e727b79e` 同步更新。
+            - 升包后需 `/etc/init.d/prism restart`（apk upgrade 路径不执行 post-install）；数据面模式（`tun` / `hybrid` / `tproxy`）与 UCI 硬件开关保持 r46 语义，可按原方式选择。
 
             ## r46 变更（核心不变：`prism-v0.1.7`）
             - **新增第三个数据面模式「TProxy 全协议模式 (TCP + UDP)」**（UCI `prism.config.dataplane_mode='tproxy'`，补丁 `0016`）：TCP 与 UDP 均由内核 nftables TPROXY 直接投递到 Concord 的 `tproxy-port: 7893`（`ztb666ai/concord` 已内置 `tproxy_udp` 监听，无需改核心），跳过 `prism0` TUN 接口与 NPU TUN 分流；ICMP 仍走 TUN，DNS 53 端口被排除，NPU TUN 旁路端口设为 `tcp:1-65535,udp:1-65535`，`nft -c` 失败自动回落 `tun` 模式。
