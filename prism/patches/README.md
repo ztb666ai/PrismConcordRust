@@ -45,6 +45,7 @@ git apply /path/to/0001-*.patch   # 逐个应用，顺序即 series 顺序
 | 0013 | `prism-run`、`prism-ctl` | 面板目录改成原子替换：先完整复制到同文件系统临时目录并写好 `config.js`，再 `mv` 换入（失败自动回滚）；避免原地 `rm -rf`+`cp` 期间旧内核仍服务而返回只剩 `config.js` 的目录列表页（会被浏览器缓存） |
 | 0014 | `prism/api.js`、`view/prism/service.js` | 「打开控制面板」在 Concord 且无访问密钥时直接打开 `http://<host>:<port>/ui/`（后端由 `config.js` 注入，不依赖查询串，避开已缓存的坏 URL）；有密钥时保留 `?hostname&port&secret` 自动登录 |
 | 0015 | `prism-ctl` | concord 不支持 `external-ui-url`（启动报 WARNING 并忽略），改为只对 mihomo 系核心写该键；concord 配置里不再出现无效键 |
+| 0016 | `prism-ctl`、`service.js`、`prism-json.uc` | 新增第三个数据面模式 `tproxy`（TProxy 全协议：TCP + UDP 均经内核 TPROXY，跳过 TUN 接口与 NPU TUN 分流）。`ztb666ai/concord` 的 `tproxy-port` 已同时支持 TCP 与 UDP（`crates/inbound/src/tproxy_udp.rs`），无需改核心；参照 `user-7392/nikki-concord` 的 `hijack.ut` 补足 `th dport/sport != 53` notrack、`socket transparent 1`、`iifname lo` 回环规则与 ICMP-only TUN 回落，NPU TUN bypass_ports 设 `tcp:1-65535,udp:1-65535`，`nft -c` 失败自动回落 `tun` |
 
 ## 关键设计点
 

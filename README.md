@@ -125,6 +125,9 @@ profile 侧的保守优化可复用 `prism/scripts/optimize-profile.py <in.yaml>
       （r41 的 HP 16 B 单块走 SEC ioctl 路径导致握手失败，即便每次掩码对拍正确也仍 504 Timeout；改为 HP 默认软件
       AES-128-ECB，P0 GCM / P1 kTLS / P3 DIRECT 保持硬件优先；新增真机向量自检与分路径熔断），
       真机验证 MASQUE 10/10 + IPv6 8/8 节点恢复（144–170 ms 为主），发布 `v2.0.0-r44-concord`
+- [x] r46 数据面扩展（核心仍为 `prism-v0.1.7`）：补丁 `0016` 新增第三项「TProxy 全协议模式 (TCP + UDP)」（UCI `dataplane_mode=tproxy`），
+      TCP/UDP 均经 nftables TPROXY 直达 Concord `tproxy-port: 7893`（核心已内置 UDP TPROXY），跳过 TUN 与 NPU TUN 分流；
+      ICMP 仍走 `prism0`、DNS 53 排除、`nft -c` 失败自动回落 `tun`。发布 `v2.0.0-r46-concord`（待真机 A/B）
 
 ## 能力与路线文档
 

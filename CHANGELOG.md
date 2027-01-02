@@ -3,6 +3,18 @@
 本项目（Prism / Concord，仅面向 OpenWrt / ZWRT aarch64-musl）安装包与内置 concord 核心的变更记录。
 安装包版本形如 `v2.0.0-rNN-concord`（包内文件 `luci-app-prism-2.0.0-rNN.apk`），内置核心由 `ztb666ai/concord` 的 `prism-vX.Y.Z` Release 提供。
 
+## v2.0.0-r46-concord — 2027-01-02
+
+内置核心不变：`ztb666ai/concord prism-v0.1.7`（commit `aec400b`）。
+
+### 安装包 / 数据面（prism）
+
+- 新增补丁 `0016-tproxy-full-dataplane.patch`，在「数据面转发模式」增加第三项 **`tproxy`（TProxy 全协议模式，TCP + UDP）**，与现有 `tun`（默认）、`hybrid`（TCP TPROXY + UDP TUN）并列。
+- `ztb666ai/concord` 的 `tproxy-port` 已同时支持 TCP 与 UDP（`crates/inbound/src/tproxy_udp.rs`），因此**无需改动核心**；改动全部在 `prism-ctl`、`service.js`、`prism-json.uc`。
+- 参照 `user-7392/nikki-concord` 的 `hijack.ut`：nft `raw_prerouting`/`raw_output` 扩展为 `{ tcp, udp }` 且 `th dport/sport != 53`，新增 `socket transparent 1`、`iifname lo` 回环规则；TCP+UDP 均 `tproxy ip/ip6 to :7893` 并打 mark `0x163`，仅 ICMP 继续经 `prism0`（mark `0x162`）；NPU TUN V2 旁路端口改为 `tcp:1-65535,udp:1-65535`，`nft -c` 失败时自动回落 `tun`。
+- 激活：`uci set prism.config.dataplane_mode='tproxy'; uci commit prism; /etc/init.d/prism restart`（或 LuCI 下拉选择），切换会短暂断网；建议与默认 `tun` 做吞吐/CPU A/B（MASQUE 节点的 QUIC AES-GCM 仍由 P0 SEC 承担，与数据面模式无关）。
+- `VER="2.0.0-r46"`；`prism/patches/series` 与 `prism/patches/README.md` 同步更新。全部 16 个补丁在基线 `64c064e5` 上顺序重放通过，`sh -n` / `node --check` 通过。
+
 ## v2.0.0-r45-concord — 2027-01-01
 
 内置核心：`ztb666ai/concord prism-v0.1.7`（commit `aec400b`，`build-prism` run `53161367153`）。

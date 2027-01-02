@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: '填了就把产物发布成 GitHub Release（例如 v2.0.0-r26-concord1）'
+        description: '填了就把产物发布成 GitHub Release（例如 v2.0.0-r46-concord）'
         required: false
         default: ''
 
@@ -249,7 +249,7 @@ jobs:
           test -f out/tree/etc/prism/ui/index.html || { echo "ERROR: 面板未进入安装树"; exit 1; }
           du -sh out/tree/etc/prism/ui
 
-          VER="2.0.0-r45"
+          VER="2.0.0-r46"
           printf '%s\n' "${VER} (core ${CONCORD_NAME:-unknown})" \
             > out/tree/usr/libexec/prism/version
 
@@ -327,15 +327,21 @@ jobs:
           tag_name: ${{ inputs.release_tag }}
           name: ${{ inputs.release_tag }}
           body: |
-            luci-app-prism（concord 版）安装包 r45
+            luci-app-prism（concord 版）安装包 r46
 
             **方式一（推荐）**
-            `apk add --allow-untrusted luci-app-prism-2.0.0-r45.apk`
+            `apk add --allow-untrusted luci-app-prism-2.0.0-r46.apk`
 
             **方式二**
             `tar xzf luci-app-prism-full.tar.gz -C /` 然后 `/etc/init.d/prism restart`
 
-            ## r45 变更（核心 `prism-v0.1.6`，基于 concord `817e9a9`）
+            ## r46 变更（核心不变：`prism-v0.1.7`）
+            - **新增第三个数据面模式「TProxy 全协议模式 (TCP + UDP)」**（UCI `prism.config.dataplane_mode='tproxy'`，补丁 `0016`）：TCP 与 UDP 均由内核 nftables TPROXY 直接投递到 Concord 的 `tproxy-port: 7893`（`ztb666ai/concord` 已内置 `tproxy_udp` 监听，无需改核心），跳过 `prism0` TUN 接口与 NPU TUN 分流；ICMP 仍走 TUN，DNS 53 端口被排除，NPU TUN 旁路端口设为 `tcp:1-65535,udp:1-65535`，`nft -c` 失败自动回落 `tun` 模式。
+            - 参照 `user-7392/nikki-concord` 的 `hijack.ut` 补齐 `socket transparent 1`、`iifname lo` 回环、`th dport/sport != 53` notrack 与 IPv6 TPROXY 规则；sing-box 后端 `tproxy-in` 也同步支持 `['tcp','udp']`。
+            - 使用方式：LuCI「常规设置 → 数据面转发模式」选择 `TProxy 全协议模式 (TCP + UDP)`，或 `uci set prism.config.dataplane_mode='tproxy'; uci commit prism; /etc/init.d/prism restart`（切换会短暂断网）。
+            - 适合 TCP/UDP 大带宽、希望减少 TUN 一跳的场景；对 MASQUE/QUIC 节点，主要 CPU 开销仍是 QUIC AES-GCM（P0 SEC 硬件路径不变），建议与默认 `tun` 做吞吐/CPU A/B 后决定是否长期保留。
+
+            ## r45 变更（核心 `prism-v0.1.7`，基于 concord `aec400b`）
             - **健康检查失败不再静默**：urltest 延迟测试的拨号/探测失败改为 `[DEBUG]` 日志（此前错误全部被吞，面板"全部不可用"时设备侧无迹可循）。排查节点问题时把日志级别调到 debug 即可看到每个节点失败的确切原因
             - 附带 `vision_probe` 诊断工具（concord 仓库 example，常规构建不含）
             - **仍在排查**：路由器上无 `client-fingerprint`（rustls）的 TCP TLS 节点拨号失败；同配置在 CI x86_64 全链路可通，已排除服务器拒绝 rustls ClientHello。r45 的 debug 日志将给出设备侧确切错误
